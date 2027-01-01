@@ -4,11 +4,13 @@
 #include "core.h"
 
 namespace {
-enum { CLOCK, PRAY, SONG, SKY, TODO, PARTS };
-struct Part { const char* key; const wchar_t *en, *arb; float w, h, share; }; // so large it is drawn, and how much of the height it wants
+enum { CLOCK, PRAY, SONG, SKY, TODO, PHOTO, MONTH, PC, PAPER, MATCH, PARTS };
+struct Part { const char* key; const wchar_t *en, *arb; float w, h, share; int col; bool def; }; // so large it is drawn, how much of the height it wants, in which column, there from the start
 const Part parts[] = {
-    {"side.clock", L"Clock and date", L"الساعة والتاريخ", 520, 230, 2.1f}, {"side.pray", L"Prayer times", L"أوقات الصلاة", 520, 190, 1.35f}, {"side.song", L"What is playing", L"اللي شغّال", 420, 130, 1.f},
-    {"side.sky", L"Weather", L"الجو", 420, 200, 1.4f}, {"side.todo", L"To do", L"المهام", 380, 220, 1.7f},
+    {"side.clock", L"Clock and date", L"الساعة والتاريخ", 520, 230, 2.1f, 0, true}, {"side.pray", L"Prayer times", L"أوقات الصلاة", 520, 190, 1.35f, 0, true}, {"side.song", L"What is playing", L"اللي شغّال", 420, 130, 1.f, 0, true},
+    {"side.sky", L"Weather", L"الجو", 420, 200, 1.4f, 1, true}, {"side.todo", L"To do", L"المهام", 380, 220, 1.7f, 1, true},
+    {"side.photo", L"Photos", L"صورك", 420, 260, 1.7f, 0, false}, {"side.month", L"Calendar", L"التقويم", 360, 300, 1.9f, 1, false}, {"side.pc", L"This PC", L"حالة الجهاز", 440, 170, 1.1f, 0, false},
+    {"side.paper", L"Note", L"ورقة ملاحظات", 380, 220, 1.5f, 1, false}, {"side.match", L"Football", L"المباريات", 440, 230, 1.5f, 0, false},
 };
 struct Spot { int part; RECT r; };
 struct Want { int part, col; float share; }; // in which column it stands, and how much of it it wants
@@ -27,11 +29,14 @@ struct Tile : Surface {
     bool carried = false;
     POINT grab{};
     Edit note;
+    int turned = 0; // how many months away from this one
     Tile() { stays = true; }
     ~Tile() { waves_gone(this); }
     void closed() override { dead = true, waves_gone(this); }
     void painted() override { waves_over(*this, false); }
     void arrange_();
+    void month(Rc r);
+    void state(Rc r);
     LRESULT message(UINT m, WPARAM, LPARAM l, bool& done) override {
         if (m == WM_WINDOWPOSCHANGING) { if (set) ((WINDOWPOS*)l)->flags |= SWP_NOZORDER; done = true; } // the keyboard does not lift it over other windows
         if (m == WM_KILLFOCUS && focus) focus = nullptr, touch();
@@ -42,6 +47,7 @@ struct Tile : Surface {
 struct Board { HMONITOR m = nullptr; RECT r{}; Sheet* back = nullptr; vector<Tile*> v; ULONGLONG free_since = 0; bool away = false; };
 }
 static vector<Board> boards;
+static bool wanted(const Part& p) { return cfg.b(p.key, p.def); }
 static bool arranges = false; // the parts are being moved about
 static void relay(Board& b);
 
@@ -56,7 +62,7 @@ static vector<Want> order_of(const wstring& s, bool* own = nullptr) { // "clock:
         }
     }
     if (own) *own = !v.empty();
-    for (int i = 0; i < PARTS; ++i) if (std::none_of(v.begin(), v.end(), [&](auto& w) { return w.part == i; })) v.push_back({i, i > SONG, parts[i].share});
+    for (int i = 0; i < PARTS; ++i) if (std::none_of(v.begin(), v.end(), [&](auto& w) { return w.part == i; })) v.push_back({i, parts[i].col, parts[i].share});
     return v;
 }
 static wstring order_text(const vector<Want>& v) {
@@ -81,7 +87,11 @@ static vector<Spot> lay(const RECT& r, float s, const vector<Want>& want, bool r
     float all = w - 2 * side_, x = side_;
     for (size_t c = 0; c < cols.size(); ++c) {
         float cw = cols.size() == 1 ? all : c ? all - (all - gap) * part_ - gap : (all - gap) * part_, sum = 0, y = top;
-        for (auto& p : cols[c]) sum += p.share;
+        auto& in = cols[c];
+        auto low = [&] { float all_ = 0, least = 99; for (auto& p : in) all_ += p.share, least = std::min(least, p.share); return (h - top - foot - gap * (in.size() - 1.f)) * least / all_; };
+        if (low() < 60) for (auto& p : in) p.share = 1;                // rather all of the same height than one of nothing
+        while (in.size() > 1 && low() < 44) in.pop_back();             // a small screen has no room for all of them
+        for (auto& p : in) sum += p.share;
         float room = h - top - foot - gap * (cols[c].size() - 1.f);
         for (auto& p : cols[c]) {
             float ph = room * p.share / sum, px = rtl ? w - x - cw : x;
@@ -113,8 +123,10 @@ static void strips_sync() {
         auto* x = new Strip;
         x->mon = b.m, x->s = dpi_of(b.m);
         int hidden = 0;
-        for (auto& p : parts) hidden += !cfg.b(p.key, true);
-        int w = std::min((int)((470 + hidden * 126) * x->s), (int)(b.r.right - b.r.left) - 20), h = (int)((hidden * 126 * x->s > w - 470 * x->s + 2 ? 124 : 76) * x->s);
+        for (auto& p : parts) hidden += !wanted(p);
+        float room = (b.r.right - b.r.left) / x->s - 20, wide_ = std::min(470 + hidden * 126.f, room);
+        int rows = 470 + hidden * 126.f <= room ? 0 : (hidden + (int)((wide_ - 28) / 126) - 1) / std::max(1, (int)((wide_ - 28) / 126)); // those that do not fit beside the buttons stand below them
+        int w = (int)(wide_ * x->s), h = (int)((76 + rows * 48) * x->s);
         x->create(true), x->place((b.r.left + b.r.right - w) / 2, b.r.bottom - h - (int)(92 * x->s), w, h), x->show(true), strips.push_back(x);
     }
 }
@@ -123,13 +135,13 @@ void Strip::paint() {
     shadow(r, 20 * th.radius, 12, .12f), glass(r, 20 * th.radius, .5f);
     float y = r.y + 14, x = r.x + 14;
     button(id("stdone"), {x, y, 96, 36}, 0xE73E, T(L"Done", L"خلص"), [] { side_arrange(false); }, true), x += 106;
-    button(id("stback"), {x, y, 116, 36}, 0, T(L"As it was", L"زي ما كانت"), [] { cfg.keep("side.order", L""), cfg.keep("side.split", L"0.56"); for (auto& p : parts) cfg.keep(p.key, L"1"); relay_all(), strips_sync(), settings_touch(); }), x += 126;
+    button(id("stback"), {x, y, 116, 36}, 0, T(L"As it was", L"زي ما كانت"), [] { cfg.keep("side.order", L""), cfg.keep("side.split", L"0.56"); for (auto& p : parts) cfg.keep(p.key, p.def ? L"1" : L"0"); relay_all(), strips_sync(), settings_touch(); }), x += 126;
     auto wider = [](float d) { cfg.keep("side.split", fmt(L"%.2f", std::clamp(split_() + d, .3f, .7f))), relay_all(), settings_touch(); };
     text(T(L"Columns", L"الأعمدة"), {x, y, 74, 36}, 13.5f, th.dim, CENTER), x += 78;
     iconbtn(id("stl"), {x, y + 1, 34, 34}, rtl ? 0xE76C : 0xE76B, [wider] { wider(-.04f); }, T(L"The first column narrower", L"العمود الأول أضيق")), x += 40;
     iconbtn(id("str"), {x, y + 1, 34, 34}, rtl ? 0xE76B : 0xE76C, [wider] { wider(.04f); }, T(L"The first column wider", L"العمود الأول أعرض")), x += 44;
     if (H() > 100) x = r.x + 14, y += 48;
-    for (auto& p : parts) if (!cfg.b(p.key, true)) button(id(p.key), {x, y, 118, 36}, 0xE710, T(p.en, p.arb), [k = p.key] { cfg.keep(k, L"1"), relay_all(), strips_sync(), settings_touch(); }), x += 126;
+    for (auto& p : parts) if (!wanted(p)) { if (x + 118 > r.r() - 8) x = r.x + 14, y += 48; button(id(p.key), {x, y, 118, 36}, 0xE710, T(p.en, p.arb), [k = p.key] { cfg.keep(k, L"1"), relay_all(), strips_sync(), settings_touch(); }), x += 126; }
 }
 void Tile::arrange_() { // over its picture: it can be carried to another place
     Rc r{4, 4, W() - 8, H() - 8};
@@ -257,6 +269,18 @@ void Tile::paint() {
             text(d.name, {c.x, c.y, c.w, 20}, 13, th.dim, CENTER), emoji(weather_emoji(d.code, true), {c.x, c.y + 20, c.w, 32}, 21);
             text(fmt(L"%.0f°", d.hi), {c.x, c.y + 52, c.w, 20}, 14.5f, th.text, CENTER, 600), text(fmt(L"%.0f°", d.lo), {c.x, c.y + 71, c.w, 18}, 12, th.dim, CENTER);
         }
+    } else if (part == PHOTO) {
+        photo_card(*this, L"photo:side", r);
+        hit(id("photo"), r, [this](const Ev& e) { if (e.kind == RCLICK) menu(mon, e.screen); else photo_click(L"photo:side"); }, CLICK | RCLICK, cfg.s("photo.path").empty() ? L"" : T(L"The next one", L"الصورة اللي بعدها"));
+    } else if (part == MONTH) month(r);
+    else if (part == PC) state(r);
+    else if (part == MATCH) match_paint(*this, r, true);
+    else if (part == PAPER) {
+        static const unsigned paper[] = {0, 0xffd95e, 0xff9ec7, 0x8fe0a8, 0x8cc8ff};
+        int n = std::clamp((int)cfg.f("note.paper", 0), 0, 4);
+        if (n) fill(r, 26 * th.radius, rgb(paper[n], .94f));
+        if (!note.changed) note.multi = true, note.put(note_read(L"board")), note.changed = [this] { note_write(L"board", note.t); };
+        area(id("paper"), {r.x + 22, r.y + 20, r.w - 44, r.h - 36}, note, T(L"Write here...", L"اكتب هون..."), 18, n ? rgb(0x24211a) : th.text);
     } else {
         text(T(L"To do", L"المهام"), {r.x + 24, r.y + 16, r.w - 48, 28}, 19, th.text, LEFT, 700);
         int left_ = 0, room = std::max(1, (int)((r.h - 112) / 36));
@@ -278,6 +302,53 @@ void Tile::paint() {
     }
 }
 
+void Tile::month(Rc r) { // this month, with a dot where something is to be remembered
+    SYSTEMTIME st = today(), m = st;
+    int mm = m.wYear * 12 + m.wMonth - 1 + turned;
+    m.wYear = (WORD)(mm / 12), m.wMonth = (WORD)(mm % 12 + 1), m.wDay = 1, m = day_plus(m, 0);
+    FILETIME ft;
+    SystemTimeToFileTime(&m, &ft), FileTimeToSystemTime(&ft, &m); // fills in the weekday
+    wchar_t b[64]{};
+    GetDateFormatEx(ar ? L"ar-JO" : L"en-GB", 0, &m, L"MMMM yyyy", b, 64, nullptr);
+    float x = r.x + 20, w = r.w - 40, y = r.y + 14;
+    text(b, {x + 2, y, w - 70, 28}, 18, th.text, LEFT, 700);
+    iconbtn(id("mn"), {x + w - 30, y, 30, 28}, rtl ? 0xE76B : 0xE76C, [this] { ++turned, touch(); }, L"", 12), iconbtn(id("mp"), {x + w - 62, y, 30, 28}, rtl ? 0xE76C : 0xE76B, [this] { --turned, touch(); }, L"", 12);
+    if (turned) hit(id("mnow"), {x, y, w - 74, 28}, [this](const Ev&) { turned = 0, touch(); });
+    int first = cfg.b("general.sunday", true) ? 0 : 1, skip = (m.wDayOfWeek - first + 7) % 7;
+    static const int len[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int n = len[m.wMonth - 1] + (m.wMonth == 2 && ((m.wYear % 4 == 0 && m.wYear % 100) || m.wYear % 400 == 0)), rows = (skip + n + 6) / 7;
+    static const wchar_t *de[] = {L"Su", L"Mo", L"Tu", L"We", L"Th", L"Fr", L"Sa"}, *da[] = {L"أحد", L"اثنين", L"ثلاثاء", L"أربعاء", L"خميس", L"جمعة", L"سبت"};
+    float cw = w / 7, top = y + 58, ch = (r.b() - 12 - top) / rows, d_ = std::min({ch - 2, cw - 4, 40.f});
+    for (int i = 0; i < 7; ++i) text(T(de[(i + first) % 7], da[(i + first) % 7]), {x + i * cw - 4, y + 34, cw + 8, 20}, cw < 46 ? 11.f : 12.5f, th.dim, CENTER);
+    for (int d = 1; d <= n; ++d) {
+        int at = d - 1 + skip;
+        Rc q{x + (at % 7) * cw, top + (at / 7) * ch, cw, ch};
+        bool now = !turned && d == st.wDay, has = cfg.b("remind.on", true) && remind_day(m.wYear, m.wMonth, d) > 0;
+        uint64_t k = id("md", d);
+        if (now || hov(k) > .01f) fill({q.cx() - d_ / 2, q.cy() - d_ / 2, d_, d_}, d_ / 2 * th.radius, now ? th.accent : fade(th.fill2, hov(k)));
+        text(std::to_wstring(d), q, std::min(17.f, ch * .5f), now ? th.on_accent : th.text, CENTER, now ? 700 : 450);
+        if (has) fill({q.cx() - 2.5f, q.cy() + d_ / 2 - 7, 5, 5}, 2.5f, now ? th.on_accent : th.accent);
+        if (cfg.b("remind.on", true)) hit(k, q, [y_ = m.wYear, m_ = m.wMonth, d](const Ev&) { remind_open_day(y_, m_, d); }, CLICK, has ? T(L"Reminders", L"التذكيرات") : L"");
+    }
+}
+void Tile::state(Rc r) { // how the PC is doing
+    struct { const wchar_t* n; float v; wstring s, low; } q[4] = {{T(L"Processor", L"المعالج"), stats.cpu, fmt(L"%.0f%%", stats.cpu * 100), L""},
+        {T(L"Memory", L"الرام"), stats.ram, fmt(L"%.0f%%", stats.ram * 100), L""}, {T(L"Graphics", L"كرت الشاشة"), std::max(0.f, stats.gpu), fmt(L"%.0f%%", stats.gpu * 100), stats.gpu_temp > 0 ? fmt(L"%.0f°", stats.gpu_temp) : L""}, {T(L"Free on C:", L"الفاضي على C:"), 0, L"", L""}};
+    for (auto& d : stats.disks) if (d.letter == L'C' && d.total > 0) q[3].v = (float)(1 - d.free_ / d.total), q[3].s = size_text(d.free_);
+    vector<int> v{0, 1};
+    if (stats.gpu >= 0) v.push_back(2);
+    v.push_back(3);
+    float cw = (r.w - 24) / v.size(), rad = std::min(cw * .36f, (r.h - 74) / 2), cy = r.y + 16 + rad;
+    for (size_t i = 0; i < v.size(); ++i) {
+        auto& a = q[v[i]];
+        float cx = r.x + 12 + cw * (i + .5f);
+        ring(cx, cy, rad, std::max(6.f, rad * .2f), std::clamp(a.v, 0.f, 1.f), a.v > .9f ? rgb(0xff6b6b) : th.accent, th.fill2);
+        text(a.s, {cx - rad, cy - 13, 2 * rad, 26}, v[i] == 3 ? 12.f : 17.f, th.text, CENTER, 700);
+        text(a.low.empty() ? wstring(a.n) : a.n + (L"  " + a.low), {cx - cw / 2, cy + rad + 4, cw, 22}, 13, th.dim, CENTER, 500);
+    }
+    text(L"\u200E\u2193 " + size_text(stats.down) + L"/s     \u2191 " + size_text(stats.up) + L"/s", {r.x, r.b() - 30, r.w, 22}, 13, th.dim, CENTER, 500);
+}
+
 // ================================================================ when it is there
 static bool busy(HMONITOR m) { // somebody uses that screen
     for (auto& w : wins) if (IsWindow(w.h) && !IsIconic(w.h) && IsWindowVisible(w.h) && MonitorFromWindow(w.h, MONITOR_DEFAULTTONEAREST) == m) return true;
@@ -291,13 +362,14 @@ static void down(Board& b, bool animated) {
     if (arranges) ui([] { side_arrange(false); });
     b.back->hide(animated);
     for (auto* t : b.v) t->hide(animated);
+    if (std::any_of(b.v.begin(), b.v.end(), [](Tile* t) { return t->part == PHOTO; })) photo_gone(1);
     b.back = nullptr, b.v.clear();
     cards_there(b.m, true);
 }
 static void relay(Board& b) { // every part to its place; those that are new come, those not wanted go
     bool own = false;
     vector<Want> want = order_of(cfg.s("side.order"), &own);
-    std::erase_if(want, [](auto& w) { return !cfg.b(parts[w.part].key, true); });
+    std::erase_if(want, [](auto& w) { return !wanted(parts[w.part]); });
     std::erase_if(b.v, [&](Tile* t) { bool no = std::none_of(want.begin(), want.end(), [&](auto& w) { return w.part == t->part; }); if (no) t->hide(false), t->dead = true; return no; });
     bool added = false;
     for (auto& p : lay(b.r, dpi_of(b.m), want, ar, split_(), own)) {
@@ -307,7 +379,7 @@ static void relay(Board& b) { // every part to its place; those that are new com
         Tile* t = fresh ? new Tile : *i;
         t->s = std::clamp(std::min(w / parts[p.part].w, h / parts[p.part].h), .4f, 4.f); // drawn as large as there is room
         t->rtl = ar;
-        if (fresh) t->part = p.part, t->mon = b.m, t->focusable = t->quiet = p.part == TODO, t->create(false), b.v.push_back(t); // one can write into that one
+        if (fresh) t->part = p.part, t->mon = b.m, t->focusable = t->quiet = p.part == TODO || p.part == PAPER, t->create(false), b.v.push_back(t); // one can write into that one
         t->place(p.r.left, p.r.top, w, h), t->touch();
         if (fresh || arranges) t->set = false, SetWindowPos(t->h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), t->set = added = true;
         if (fresh && b.back) t->show(true);
@@ -371,15 +443,20 @@ void side_tick(bool locked) {
     if (boards.empty() || locked || calm_on) return;
     static wstring minute, song, list;
     static int sky = 0;
+    static float cpu = -1;
+    static WORD day = 0;
     side_windows();
+    if (float c = stats.cpu + stats.ram * 7 + (float)stats.down; c != cpu) cpu = c, side_touch("side.pc");
+    if (WORD d = today().wDay; d != day) { day = d; for (auto& b : boards) for (auto* t : b.v) t->turned = 0; side_touch("side.month"); }
     wstring m = time_text(), so = media.title + L"|" + media.artist + (media.playing ? L"1" : L"0") + std::to_wstring(media.pic) + (waves_board() ? L"~" : L""), l;
     for (auto& t : todos) l += t.t + (t.done ? L"\1" : L"\2");
     int k = weather.ok ? weather.code * 1000 + (int)std::lround(weather.t) + 1 : 0;
     bool pr = pray_ready() && pray_now().stage; // then it counts
     for (auto& b : boards) for (auto* t : b.v)
-        if (t->part == SONG ? so != song : t->part == TODO ? l != list : t->part == SKY ? k != sky || m != minute : m != minute || (t->part == PRAY && pr)) t->touch();
+        if (t->part == SONG ? so != song : t->part == TODO ? l != list : t->part == SKY ? k != sky || m != minute : t->part > TODO ? t->part == MONTH && m != minute : m != minute || (t->part == PRAY && pr)) t->touch();
     minute = m, song = so, list = l, sky = k;
 }
+void side_touch(const char* key) { for (auto& b : boards) for (auto* t : b.v) if (!strcmp(parts[t->part].key, key)) t->touch(); }
 void side_flip() { cfg.set("side.on", !cfg.b("side.on", false)); }
 void side_end() { for (auto* x : strips) x->hide(), x->dead = true; strips.clear(), arranges = false; for (auto& b : boards) down(b, false); boards.clear(); }
 void side_rows(Surface& u, Rows& s) {
@@ -389,7 +466,7 @@ void side_rows(Surface& u, Rows& s) {
     screens_row(u, s, T(L"Which screens", L"أي شاشات"), T(L"As they stand on your desk. None chosen: the first beside the main one", L"زي ما هم على مكتبك. إذا ما اخترت: أول وحدة جنب الرئيسية"), "side.screens", false);
     Rc r = s.row(T(L"Arrange it", L"رتّبها"), T(L"On the board itself: carry the parts, make them larger or smaller", L"على اللوحة نفسها: اسحب الأجزاء، كبّرها أو صغّرها"), 58, 150, 0xE7C2);
     u.button(id("sidearr"), {r.r() - 126, r.cy() - 18, 114, 36}, 0, arranges ? T(L"Done", L"خلص") : T(L"Arrange", L"رتّب"), [] { side_arrange(!arranges); }, true);
-    for (auto& p : parts) s.sw(T(p.en, p.arb), L"", p.key, true);
+    for (auto& p : parts) s.sw(T(p.en, p.arb), L"", p.key, p.def);
     if (cfg.b("side.song", true)) s.sw(T(L"Waves beside the song", L"موجات جنب الأغنية"), T(L"They move with the sound", L"بتتحرك مع الصوت"), "side.waves", true);
     s.num(T(L"Width of the first column", L"عرض العمود الأول"), T(L"On a wide screen", L"على الشاشة العريضة"), "side.split", .3f, .7f, .56f, L"%.0f%%", .01f, 100);
     s.pick(T(L"Behind it", L"وراها"), L"", "side.back", L"glass", {{L"glass", T(L"Blurred", L"مبلور")}, {L"black", T(L"Black", L"أسود")}, {L"none", T(L"Wallpaper", L"الخلفية")}});
@@ -403,7 +480,8 @@ bool selftest_side() {
         ok &= (int)want.size() == PARTS && order_text(order_of(order_text(want))) == order_text(want);
         std::erase_if(want, [&](auto& w) { return !(bits >> w.part & 1); });
         auto v = lay(r, s, want, rtl, own ? .3f : .56f, own != 0);
-        ok &= v.size() == want.size();
+        bool small_ = (r.bottom - r.top) / s < 760;
+        ok &= !v.empty() && (small_ ? v.size() <= want.size() : v.size() == want.size());
         for (size_t i = 0; i < v.size(); ++i) {
             auto& a = v[i].r;
             ok &= a.left >= r.left && a.right <= r.right && a.top >= r.top && a.bottom <= r.bottom && a.right - a.left > 60 && a.bottom - a.top > 30;

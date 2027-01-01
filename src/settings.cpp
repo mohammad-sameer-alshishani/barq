@@ -281,6 +281,8 @@ struct Settings : Window, Rows {
         pick(T(L"Open windows", L"النوافذ المفتوحة"), T(L"What the dock on each screen shows", L"شو بيعرض الدوك على كل شاشة"), "dock.here", L"1", {{L"1", T(L"Its own screen", L"تبعت شاشته بس")}, {L"0", T(L"All, the same everywhere", L"الكل، نفس الإشي")}}, 330);
         sw(T(L"Preview windows", L"معاينة النوافذ"), T(L"Live pictures when you point at a program", L"صورة حية لما توقف على البرنامج"), "dock.peek", true);
         sw(T(L"End task", L"إنهاء المهمة (End task)"), T(L"In the menu of a right click on an open program. It ends at once, and what is not saved is lost.", L"بقائمة الكليك اليمين على برنامج مفتوح. بيسكّر فوراً، واللي مش محفوظ بيروح."), "dock.end", true);
+        sw(T(L"Files onto a program", L"ملف على أيقونة برنامج"), T(L"Drag a file onto a program in the dock, and it opens with it", L"اسحب ملف فوق برنامج بالدوك وبيفتح فيه"), "dock.drop", true);
+        if (screens_all().size() > 1 || demo) sw(T(L"Every screen its own programs", L"كل شاشة إلها برامجها"), T(L"What you pin or take away changes only the dock of that screen. Programs can also be dragged from one dock to the other while arranging.", L"اللي بتثبّته أو بتشيله بيتغير بدوك هالشاشة بس. وبالتعديل بالسحب بتنقل برنامج من دوك لدوك."), "dock.each", false);
         sw(T(L"Last files of a program", L"آخر ملفات البرنامج"), T(L"In the same menu. Windows keeps this list, Barq only asks for it at the click. Not every program tells Windows.", L"بنفس القائمة. ويندوز هو اللي حافظها، وبرق بيسأله وقت الكبسة بس. ومش كل البرامج بتسجّل ملفاتها."), "dock.late", true);
         sw(T(L"Start button", L"زر ابدأ"), L"", "dock.start", true);
         sw(T(L"Recycle Bin", L"سلة المحذوفات"), L"", "dock.bin", true);
@@ -382,6 +384,7 @@ struct Settings : Window, Rows {
         head(T(L"Search and calendar", L"البحث والتقويم"));
         sw(T(L"Commands in Start", L"أوامر بقائمة ابدأ"), T(L"\"shut down in an hour\", \"volume 30\", \"timer 10\", \"mute\"", L"\"طفّي بعد ساعة\"، \"الصوت 30\"، \"مؤقت 10\"، \"اكتم\""), "start.orders", true);
         often_rows(*this, *this);
+        sw(T(L"Open windows", L"النوافذ المفتوحة"), T(L"A word of the title is enough to go to a window, on any screen", L"كلمة من عنوان النافذة بتكفي عشان تروح عليها، على أي شاشة"), "start.windows", true);
         sw(T(L"Typed in the wrong language", L"لو كتبت باللغة الغلط"), T(L"Start also looks for what the same keys mean in the other language", L"ابدأ بتدوّر كمان عاللي كان قصدك تكتبه باللغة الثانية"), "start.twist", true);
         sw(T(L"Files in Start's search", L"ملفات ببحث قائمة ابدأ"), T(L"From the index Windows keeps anyway. Nothing leaves this PC.", L"من فهرس ويندوز الموجود أصلاً. وما بيطلع إشي من جهازك."), "start.files", true);
         pick(T(L"Search the web with", L"محرك البحث"), L"", "start.web", L"https://www.google.com/search?q=", {{L"https://www.google.com/search?q=", L"Google"}, {L"https://duckduckgo.com/?q=", L"DuckDuckGo"}, {L"https://www.bing.com/search?q=", L"Bing"}}, 320);
@@ -802,6 +805,7 @@ struct Settings : Window, Rows {
             y += 50;
         }
         also_day_rows(*this, *this);
+        match_rows(*this, *this);
     }
     void p_tools() {
         title(T(L"Quick tools", L"الأدوات السريعة"), T(L"All of them are in the quick settings as well.", L"كلها موجودة كمان بالإعدادات السريعة."));
@@ -842,6 +846,7 @@ struct Settings : Window, Rows {
         head(T(L"Microphone", L"المايك"));
         sw(T(L"Mute it from anywhere", L"كتم المايك من أي مكان"), T(L"Ctrl+Alt+M, or the button in the quick settings. It holds for every program.", L"Ctrl+Alt+M، أو الزر بالإعدادات السريعة. وبينكتم عن كل البرامج."), "mic.on", true);
         if (cfg.b("mic.on", true)) sw(T(L"Red sign in the island", L"إشارة حمرا بالجزيرة"), T(L"As long as nobody can hear you", L"طول ما المايك مكتوم"), "mic.isl", true);
+        tall_rows(*this, *this);
         check_rows(*this, *this);
         uses_rows(*this, *this), online_rows(*this, *this), outs_rows(*this, *this);
         head(T(L"Task Manager", L"مدير المهام"));
@@ -988,13 +993,15 @@ struct Settings : Window, Rows {
         sw(T(L"Write down which programs I use, and how long", L"سجّل أي برامج بستخدم وكم"), T(L"Off until you want it, because it records what you do. Names and minutes, nothing else.", L"مطفي لحد ما بدك ياه، لأنه بيسجّل شو بتعمل. أسماء ودقايق، وبس."), "usage.on", false);
         if (cfg.b("usage.on", false)) {
             num(T(L"Nobody is there after", L"اعتبرني مش موجود بعد"), T(L"Minutes without mouse and keyboard. Films and calls still count.", L"دقايق بدون ماوس وكيبورد. الأفلام والمكالمات بتنحسب."), "usage.away", 1, 15, 3, L"%.0f", 1);
-            num(T(L"Keep it for", L"احتفظ فيه"), T(L"Days. Older ones are deleted by themselves.", L"أيام. والأقدم بينمسح لحاله."), "usage.days", 7, 365, 60, L"%.0f", 1);
+            num(T(L"Keep it for", L"احتفظ فيه"), T(L"Days. Older ones are deleted by themselves, one sum a month stays.", L"أيام. والأقدم بينمسح لحاله، وبيضل منه بس مجموع الشهر."), "usage.days", 7, 365, 60, L"%.0f", 1);
         }
         auto no = cfg.list("usage.not", L"", L'|');
         for (size_t i = 0; i < no.size(); ++i) drop_row(id("un", i), T(L"Never recorded: ", L"ما بينحسب: ") + no[i].substr(no[i].find_last_of(L'\\') + 1), L"", 0xE711, [no, i]() mutable { no.erase(no.begin() + i), cfg.setlist("usage.not", no, L'|'); });
         button(id("uopen"), {x, y + 4, 170, 38}, 0xE9D2, T(L"Open it", L"افتحه"), [] { usage_open(); }, true);
         button(id("udel"), {x + 180, y + 4, 240, 38}, 0xE74D, sure == 3 ? T(L"Really delete all of it?", L"أكيد بدك تمسحه كله؟") : T(L"Delete all of it", L"امسحه كله"), [this] { if (sure != 3) { sure = 3; return; } sure = 0, usage_delete(); });
         text(T(L"It never leaves this PC.", L"وما بيطلع من جهازك أبداً."), {x + 434, y + 4, w - 436, 38}, 12.5f, th.dim), y += 54;
+        story_rows(*this, *this);
+        limit_rows(*this, *this);
     }
     void p_glass() {
         title(T(L"Window glass", L"زجاج النوافذ"), T(L"Blurred wallpaper behind the programs you choose.", L"خلفيتك المبلورة ورا البرامج اللي بتختارها."));
@@ -1188,6 +1195,7 @@ struct Settings : Window, Rows {
             for (size_t i = 0; i < no.size(); ++i) drop_row(id("an", i), T(L"Never: ", L"ما بينقترح: ") + no[i].substr(no[i].find_last_of(L'\\') + 1), L"", 0xE711, [no, i]() mutable { no.erase(no.begin() + i), cfg.setlist("again.not", no, L'|'); });
             button(id("agtry"), {x, y + 4, 190, 38}, 0xE7F4, T(L"See what it looks like", L"شوف شكل السؤال"), [] { again_sample(); }), y += 54;
         }
+        boots_rows(*this, *this);
         head(T(L"What starts with Windows", L"اللي بيفتح مع الويندوز"));
         newcomers_rows(*this);
         if (starts.empty() && !demo && !gathering) starts = startup_list();
@@ -1427,7 +1435,7 @@ struct Settings : Window, Rows {
             fill({r.r() - 12, c.y + (c.h - hh) * (at / std::max(1.f, most)), 4, hh}, 2, th.fill2);
         }
     }
-    void go(const wstring& p) { page = p.substr(0, p.find(L':')), scroll = 0, bad_date = bad_pic = false, sure = 0, set_to(id("scroll"), 0), starts.clear(), focus = nullptr, find.put(L""), found.clear(), all.clear(), goal.clear(), touch(); if (p.rfind(L"modes:", 0) == 0) { if (p == L"modes:usage") scroll = 1e6f; else mode_go(p.substr(6)); } }
+    void go(const wstring& p) { page = p.substr(0, p.find(L':')), scroll = 0, bad_date = bad_pic = false, sure = 0, set_to(id("scroll"), 0), starts.clear(), focus = nullptr, find.put(L""), found.clear(), all.clear(), goal.clear(), touch(); if (p == L"day:match") goal = T(L"Football", L"المباريات"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; if (p.rfind(L"modes:", 0) == 0) { if (p == L"modes:limits") goal = T(L"Time for a program or a game", L"حد وقت لبرنامج أو لعبة"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; else if (p == L"modes:usage") goal = T(L"Screen time", L"وقت الشاشة"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; else mode_go(p.substr(6)); } }
 };
 static Settings* win = nullptr;
 void Settings::closed() { dead = true, win = nullptr, thumbs.clear(), wall_files.clear(), junk.clear(), junk_freed = 0, themes_drop(); }

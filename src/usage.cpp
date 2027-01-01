@@ -5,6 +5,7 @@
 
 namespace { struct Used { wstring day, path, name; double sec = 0; }; }
 static wstring file() { return data_dir() + L"\\usage.txt"; }
+static wstring months_file() { return data_dir() + L"\\months.txt"; }
 static wstring stamp(const SYSTEMTIME& t) { return fmt(L"%04d-%02d-%02d", t.wYear, t.wMonth, t.wDay); }
 
 // ---------------------------------------------------------------- whose time runs
@@ -51,13 +52,43 @@ static string text_of(const vector<Used>& v, const wstring& from) { // days befo
     return utf8(o);
 }
 static wstring oldest() { return stamp(day_plus(today(), 1 - (int)std::max(1.f, cfg.f("usage.days", 60)))); }
+// Days that go leave one sum for each program and month behind, and which day was the longest: "2026-12|path|name|sec", "2026-12|*|2026-12-24|sec".
+static string months_put(const string& old, const vector<Used>& gone, const wstring& from) {
+    vector<Used> v; // day: the month
+    for (auto& raw : split(wide(old), L'\n')) {
+        auto f = split(trim(raw), L'|');
+        if (f.size() == 4 && f[0].size() == 7 && f[0] >= from && _wtof(f[3].c_str()) > 0) v.push_back({f[0], f[1], f[2], _wtof(f[3].c_str())});
+    }
+    std::map<wstring, double> days;
+    for (auto& u : gone) {
+        wstring m = u.day.substr(0, 7);
+        if (m < from) continue;
+        days[u.day] += u.sec;
+        auto i = std::find_if(v.begin(), v.end(), [&](auto& x) { return x.day == m && x.path != L"*" && app_key(x.path) == app_key(u.path); });
+        if (i == v.end()) v.push_back({m, u.path, u.name, u.sec});
+        else i->sec += u.sec, i->name = u.name;
+    }
+    for (auto& [d, s] : days) {
+        wstring m = d.substr(0, 7);
+        auto i = std::find_if(v.begin(), v.end(), [&](auto& x) { return x.day == m && x.path == L"*"; });
+        if (i == v.end()) v.push_back({m, L"*", d, s});
+        else if (s > i->sec) i->sec = s, i->name = d;
+    }
+    return text_of(v, L"");
+}
+static wstring months_from() { SYSTEMTIME t = today(); return fmt(L"%04d-%02d", t.wYear - 2, t.wMonth); }
 static vector<Used> save() { // adds what is new, drops what is too old
     auto all = parse(read_file(file()));
     wstring from = oldest();
     if (fresh.empty() && std::none_of(all.begin(), all.end(), [&](auto& u) { return u.day < from; })) return all;
     merge(all, fresh);
+    vector<Used> gone;
+    for (auto& u : all) if (u.day < from) gone.push_back(u);
     std::erase_if(all, [&](auto& u) { return u.day < from; });
-    if (write_file(file(), text_of(all, from))) fresh.clear();
+    if (write_file(file(), text_of(all, from))) {
+        fresh.clear();
+        if (!gone.empty() && cfg.b("story.keep", true)) write_file(months_file(), months_put(read_file(months_file()), gone, months_from()));
+    }
     return all;
 }
 static bool skipped(const wstring& path) { auto no = cfg.list("usage.not", L"", L'|'); return std::find(no.begin(), no.end(), app_key(path)) != no.end(); }
@@ -134,13 +165,19 @@ void usage_tick(bool locked) {
     if (win && n % 20 == 0) shown_again();
 }
 string usage_text() { return demo ? string() : text_of(save(), oldest()); }
+string usage_months() { return demo ? string() : read_file(months_file()); }
 void usage_quit() { if (cfg.b("usage.on", false) && !demo) add(meter.end()), save(); }
-void usage_delete() { fresh.clear(), meter.pend = 0, DeleteFileW(file().c_str()), shown_again(), settings_touch(); }
+void usage_delete() { fresh.clear(), meter.pend = 0, DeleteFileW(file().c_str()), DeleteFileW(months_file().c_str()), shown_again(), settings_touch(); }
 static void forget(const wstring& path) { // never again, and nothing of before
     auto no = cfg.list("usage.not", L"", L'|');
     no.push_back(app_key(path)), cfg.setlist("usage.not", no, L'|');
     auto all = save();
     std::erase_if(all, [&](auto& u) { return app_key(u.path) == app_key(path); });
+    if (string m = read_file(months_file()); !m.empty()) { // the longest days stay: they say nothing about it
+        wstring o;
+        for (auto& raw : split(wide(m), L'\n')) if (auto f = split(trim(raw), L'|'); f.size() == 4 && app_key(f[1]) != app_key(path)) o += trim(raw) + L"\n";
+        write_file(months_file(), utf8(o));
+    }
     write_file(file(), text_of(all, oldest())), at = nullptr, shown_again();
 }
 
@@ -279,7 +316,7 @@ struct UsageWin : Window {
         wstring t = sure ? T(L"Really delete all of it?", L"أكيد بدك تمسحه كله؟") : T(L"Delete all of it", L"امسحه كله");
         float dw = tw(t, 13, 600) + 54;
         button(id("del"), {x + w - dw, by, dw, 34}, 0xE74D, t, [this] { if (!sure) { sure = true; return; } sure = false, usage_delete(); });
-        text(on ? fmt(T(L"Only on this PC. Days older than %.0f are dropped.", L"على جهازك بس. والأيام الأقدم من %.0f يوم بتنمسح لحالها."), cfg.f("usage.days", 60)) : wstring(T(L"Recording is off", L"التسجيل مطفي")), {x, by, w - dw - 12, 34}, 12.5f, th.dim);
+        text(on ? fmt(cfg.b("story.keep", true) ? T(L"Only on this PC. Days older than %.0f become one sum a month.", L"على جهازك بس. والأيام الأقدم من %.0f يوم بيضل منها مجموع الشهر.") : T(L"Only on this PC. Days older than %.0f are dropped.", L"على جهازك بس. والأيام الأقدم من %.0f يوم بتنمسح لحالها."), cfg.f("usage.days", 60)) : wstring(T(L"Recording is off", L"التسجيل مطفي")), {x, by, w - dw - 12, 34}, 12.5f, th.dim);
     }
 };
 }
@@ -307,6 +344,8 @@ bool selftest_usage() {
     ok &= b.size() == 1 && b[0].name == L"محرر   x" && b[0].sec == 90 && b[0].path == L"C:\\Editor.exe";
     merge(b, {{L"2026-12-30", L"c:\\editor.exe", L"Editor", 10}, {L"2026-12-31", L"C:\\Editor.exe", L"Editor", 5}, {L"2026-12-31", L"C:\\b.exe", L"B", 300}});
     ok &= b.size() == 3 && b[0].sec == 100 && b[0].name == L"Editor";
+    string mo = months_put("2026-12|c:\\a.exe|A|100\n2026-12|*|2026-12-05|90\n2020-01|c:\\a.exe|A|5\n", {{L"2026-12-07", L"C:\\A.exe", L"A", 50}, {L"2026-12-07", L"c:\\b.exe", L"B", 60}, {L"2027-01-01", L"c:\\b.exe", L"B", 7}}, L"2025-01");
+    ok &= mo == "2026-12|c:\\a.exe|A|150\n2026-12|*|2026-12-07|110\n2026-12|c:\\b.exe|B|60\n2027-01|c:\\b.exe|B|7\n2027-01|*|2027-01-01|7\n";
     auto d = rows_of(b, L"2026-12-31", L"2026-12-31"), w = rows_of(b, L"2026-12-25", L"2026-12-31");
     ok &= d.size() == 2 && d[0].name == L"B" && d[1].sec == 5 && w.size() == 2 && w[0].sec == 300 && w[1].sec == 105;
     return ok && parse("rubbish\n2026-12-31|x|y\n||||").empty() && nice(3600) == 900 && nice(5 * 3600) == 7200;

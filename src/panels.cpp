@@ -87,6 +87,21 @@ static int score(const wstring& name, const wstring& q) {
     for (wchar_t c : n) if (k < q.size() && c == q[k]) ++k;
     return q.size() > 2 && k == q.size() ? 12 : 0;
 }
+wstring window_title(wstring t, const wstring& app) { // "Inbox - Mail - Google Chrome" without the name of the program, which stands beside it
+    t = trim(t);
+    wstring l = lower(t), a = lower(app);
+    if (l == a) return L"";
+    if (!a.empty() && l.size() > a.size() + 3 && l.ends_with(a))
+        if (size_t at = t.find_last_not_of(L" -\u2013\u2014|\u00B7:", t.size() - a.size() - 1); at != wstring::npos && at + 1 < t.size() - a.size()) return trim(t.substr(0, at + 1));
+    return t;
+}
+bool pin_on(const wstring& on, const wstring& me, bool main, const vector<wstring>& there); // apps.cpp
+bool selftest_pins13() {
+    const vector<wstring> there{L"A", L"B"};
+    bool ok = pin_on(L"", L"B", false, there) && pin_on(L"B", L"B", false, there) && !pin_on(L"B", L"A", true, there) && pin_on(L"A,B", L"A", true, there);
+    ok &= pin_on(L"C", L"A", true, there) && !pin_on(L"C", L"B", false, there); // its screen is not connected
+    return ok && window_title(L"Inbox - Mail - Google Chrome", L"Google Chrome") == L"Inbox - Mail" && window_title(L"Notepad", L"Notepad").empty() && window_title(L"My Chrome", L"Chrome") == L"My Chrome" && window_title(L" a ", L"") == L"a";
+}
 struct Calc { // 2*(3+4)^2, 15% , and so on
     const wchar_t* p;
     bool ok = true, op = false;
@@ -127,6 +142,8 @@ static const Page pages[] = {
     {L"barq:board", L"Whiteboard", L"لوح الرسم"}, {L"barq:mycards", L"Make a desktop card", L"صمّم كرت لسطح المكتب"}, {L"barq:find", L"Text inside screenshots", L"نص جوّا اللقطات"}, {L"barq:listen", L"Say a command (voice)", L"احكي أمر بالصوت"},
     {L"barq:float", L"Floating picture above all windows", L"صورة طافية فوق النوافذ"}, {L"barq:readqr", L"Read a QR code from the screen", L"اقرأ رمز QR من الشاشة"}, {L"barq:sessions", L"Game sessions", L"جلسات اللعب"}, {L"barq:backup", L"Backup of all settings", L"نسخة احتياط للإعدادات"},
     {L"barq:workshop", L"Workshop for moving wallpapers", L"ورشة الخلفيات المتحركة"}, {L"barq:groups", L"Groups of windows (tabs)", L"مجموعات النوافذ (تبويبات)"},
+    {L"barq:month", L"Your month and your year", L"ملخص شهرك وسنتك"}, {L"barq:slow", L"Why does it start slowly?", L"ليش الإقلاع بطيء؟"}, {L"barq:matches", L"Football matches", L"مباريات اليوم"},
+    {L"barq:long", L"Long screenshot that scrolls by itself", L"لقطة شاشة طويلة"}, {L"barq:tapes", L"Record once, do it again", L"سجّل وعيد: تسجيلاتي"}, {L"barq:record", L"Record clicks and typing, begin or end", L"تسجيل الكبسات والكتابة: ابدأ أو وقّف"},
     {L"barq:twins", L"Files that are there twice", L"ملفات مكررة"}, {L"barq:side", L"Screen as a board, on or off", L"شاشة كلوحة: تشغيل أو إطفاء"},
     {L"barq:updates", L"Updates of programs", L"تحديث البرامج"}, {L"barq:line", L"Copy one after another, on or off", L"نسخ ورا بعض: تشغيل أو إطفاء"}, {L"barq:pip", L"Small live window", L"نافذة مصغّرة حيّة"}, {L"barq:nest", L"The home of this program is here", L"بيت هالبرنامج هون"},
     {L"ms-settings:display", L"Display settings", L"إعدادات الشاشة"}, {L"ms-settings:nightlight", L"Night light", L"الإضاءة الليلية"},
@@ -184,7 +201,7 @@ struct Start : Panel {
     unsigned gen = 0;
     wchar_t went = 0;    // the letter that was chosen last
     Edit q;
-    struct Res { App a; wstring sub; wchar_t icon = 0; int sc = 0; bool file = false; };
+    struct Res { App a; wstring sub; wchar_t icon = 0; int sc = 0; bool file = false; wstring pic = L""; };
     vector<Res> res;
     vector<FileHit> files;
     int sel = 0;
@@ -267,6 +284,7 @@ struct Start : Panel {
         if (is_order(a)) return order(wstring(a.target.substr(11)));
         if (a.target == L"barq:tasks") tasks_open();
         else if (day_go(a.target)) {}
+        else if (a.target.rfind(L"window:", 0) == 0) { HWND w = (HWND)_wtoi64(a.target.c_str() + 7); panels_close(); if (IsWindow(w)) activate(w); return; }
         else if (a.target.rfind(L"barq:", 0) == 0) { panels_close(), barq_go(a.target.substr(5)); return; }
         else if (a.target.rfind(L"copy:", 0) == 0) clip_use(a.target.substr(5), false);
         else if (a.target == L"control") run(L"control.exe");
@@ -312,8 +330,22 @@ struct Start : Panel {
         if (MoneyHit m; money_typed(s_, m)) res.push_back({{m.out, m.ask ? L"barq:money" : L"copy:" + m.out, L"", L"", L""}, m.ask ? m.sub : ltr(m.in) + (ar ? L"\u200F" : L"") + L"  ·  " + m.sub, 0xE8AB, m.ask ? 15 : 1000});
         for (auto& a : all_apps)
             if (int k = score(a.name, s_)) res.push_back({a, T(L"App", L"برنامج"), 0, k + std::min(25, used.count(a.key) ? used[a.key] * 3 : 0)});
+        if (s_.size() > 1 && cfg.b("start.windows", true)) { // what is open already, by the name of the window
+            vector<Res> open_;
+            for (auto& w : wins) {
+                if (lock_hides(w.h)) continue;
+                wstring n = app_name(w), t = window_title(w.title, n);
+                int k = std::max(t.empty() ? 0 : score(t, s_) + 4, score(n, s_) - 8);
+                if (k >= 40) open_.push_back({{t.empty() ? n : t, fmt(L"window:%lld", (long long)w.h), L"", L"window", L""}, (t.empty() ? wstring() : n + L"  ·  ") + T(L"open window", L"نافذة مفتوحة"), 0, k, false, w.path});
+            }
+            std::stable_sort(open_.begin(), open_.end(), [](auto& a, auto& b) { return a.sc > b.sc; });
+            if (open_.size() > 4) open_.resize(4);
+            res.insert(res.end(), open_.begin(), open_.end());
+        }
         for (auto& p : pages)
             if (int k = std::max(score(p.en, s_), score(p.arb, s_)); k > 12) res.push_back({{T(p.en, p.arb), p.uri, L"", p.uri, L""}, !wcsncmp(p.uri, L"barq:", 5) ? L"Barq" : T(L"Windows settings", L"إعدادات ويندوز"), 0xE713, k - 15});
+        for (auto& n : tapes_names())
+            if (int k = score(n, s_); k > 12) res.push_back({{n, L"barq:tape:" + n, L"", L"barq:tape", L""}, T(L"Do it again", L"عيد التسجيل"), 0xE7C8, k});
         for (auto& m : modes_list())
             if (int k = score(m.name, s_); k > 12) res.push_back({{m.name, L"barq:mode:" + m.id, L"", L"mode", L""}, T(L"Mode", L"وضع"), m.icon, k + 1});
         for (auto& g : games_find(s_, [&](const wstring& n) { return score(n, s_); })) // those without an entry of their own
@@ -401,7 +433,7 @@ struct Start : Panel {
                 if (o > .02f) fill({c.x + 4, c.cy() - 9 * o, 3, 18 * o}, 2, th.accent);
                 Rc ic{c.x + 16, c.y + 8, 30, 30};
                 if (x.icon) glyph(x.icon, ic, 17, x.sc == 1000 ? th.accent : th.dim);
-                else if (auto* bm = icon(x.a.target)) img(bm, ic);
+                else if (auto* bm = icon(x.pic.empty() ? x.a.target : x.pic)) img(bm, ic);
                 bool ask = armed == 9 && is_order(x.a);
                 float sw = std::min(x.file ? 190.f : 330.f, tw(x.sub, 12, ask ? 650 : 400)), end = x.file ? 38.f : 0.f;
                 text(ltr(x.a.name), {c.x + 60, c.y, c.w - sw - 90 - end, c.h - 1}, x.sc == 1000 ? 18.f : 14.f, th.text, LEFT, i == sel ? 600 : 400);

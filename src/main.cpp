@@ -210,7 +210,7 @@ static LRESULT CALLBACK host_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (w >= 120 && w < 130) own_key((int)w - 120);
         if (w == 100) shot_open();
         if (w == 210 || w == 211) fun_key((int)w - 210);
-        if ((w >= 220 && w < 230) || (w >= 240 && w < 270) || (w >= 340 && w < 360) || (w >= 400 && w < 460)) more_key((int)w);
+        if ((w >= 220 && w < 230) || (w >= 240 && w < 270) || (w >= 340 && w < 360) || (w >= 400 && w < 480)) more_key((int)w);
         if (w == 5) { if (layouts.empty()) settings_open(L"tools"); else layout_apply(0); }
         return 0;
 #ifdef BARQ_PROF
@@ -541,6 +541,15 @@ static int selftest() {
     extern bool selftest_fit();
     check(selftest_fit(), "games without a frame: pushed down by the bar is told from put there by hand");
     extern bool selftest_pip(), selftest_nest(), selftest_line(), selftest_lately(), selftest_fresh();
+    extern bool selftest_limit(), selftest_story(), selftest_boots(), selftest_match(), selftest_tall(), selftest_tapes(), selftest_pins13(), selftest_open_with();
+    check(selftest_limit(), "time limits: five minutes before, at the end, each quarter of an hour, a new day");
+    check(selftest_story(), "the month and the year: days and sums together, the longest day, games and habits");
+    check(selftest_boots(), "slow starts: when it is calm, whose cost is whose, thirty of them");
+    check(selftest_match(), "football: the answer of the site, rubbish, one team once");
+    check(selftest_tall(), "long screenshots: laid together to the dot, with a header, a footer and a gap");
+    check(selftest_tapes(), "recordings: encrypted, without the click on stop, rubbish");
+    check(selftest_pins13(), "pins for each screen, and titles of windows without the program");
+    check(selftest_open_with(), "files for a program in the dock: what is quoted how");
     extern bool selftest_twelve();
     check(selftest_twelve(), "songs: the window of who plays it");
     check(selftest_pip(), "small live windows: any shape stays on its screen");

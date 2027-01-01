@@ -20,6 +20,8 @@ void notes_save() {
     for (auto& [n, t] : notes_new) write_file(data_dir() + L"\\note-" + n + L".txt", utf8(t));
     notes_new.clear();
 }
+wstring note_read(const wstring& n) { if (auto i = notes_new.find(n); i != notes_new.end()) return i->second; return wide(read_file(data_dir() + L"\\note-" + n + L".txt")); }
+void note_write(const wstring& n, const wstring& t) { notes_new[n] = t, SetTimer(host, 91, 900, [](HWND h, UINT, UINT_PTR i, DWORD) { KillTimer(h, i), notes_save(); }); }
 struct Card : Surface {
     Card() { stays = true; }
     wstring kind;

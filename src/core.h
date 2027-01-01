@@ -68,7 +68,7 @@ wstring data_dir();                       // where settings live
 void set_data_dir(const wstring& d);
 string read_file(const wstring& path);
 bool write_file(const wstring& path, const string& data); // atomic
-string http_get(const wstring& url);      // https only; call it from bg()
+string http_get(const wstring& url, bool zip = false); // https only; call it from bg(); zip: may come packed
 wstring url_encode(const wstring& s);
 wstring exe_path();
 wstring size_text(double bytes);
@@ -393,7 +393,7 @@ wstring read_languages();
 
 // ---------------------------------------------------------------- programs
 struct Win { HWND h; wstring title, key, path; HMONITOR mon; bool min, flash; };
-struct App { wstring name, target, args, key, low; };
+struct App { wstring name, target, args, key, low, on; }; // on: of a pinned one, the names of the screens whose docks show it; nothing: all of them
 extern vector<Win> wins;
 extern vector<App> all_apps, pins;
 extern unsigned apps_gen;                  // another number: the list of programs has changed
@@ -406,6 +406,9 @@ void pins_save();
 wstring app_key(const wstring& path, const wstring& args = L"");
 bool pinned(const wstring& key);
 void pin(const App& a, bool on);
+bool pin_here(const App& a, HMONITOR m);   // the dock of this screen shows it
+void pin_off(const App& a, HMONITOR m);    // from this dock, or from all of them where they are all the same
+void pin_only(const App& a, HMONITOR m);   // in this one alone; no screen: in all of them
 void launch(const App& a, bool admin = false);
 void activate(HWND h);
 wstring window_path(HWND h);
@@ -843,10 +846,10 @@ ULONGLONG snow_run(ULONGLONG now);         // returns when it wants to go on
 void snow_end();
 bool photo_size(const wstring& kind, SIZE& z);
 bool photo_click(const wstring& kind);
-bool photo_card(Surface& u, const wstring& kind, Rc r);
+bool photo_card(Surface& u, const wstring& kind, Rc r); // "photo", and "photo:side" on the board
 void photo_ask(HWND h, bool folder);
 void photo_again();
-void photo_gone();
+void photo_gone(int which = 0);            // 0 the card, 1 the board
 void photo_tick();
 void qr_open(const wstring& text);
 bool is_link(const wstring& s);
@@ -876,6 +879,7 @@ void dockdir_pin(const wstring& dir);
 void dockdir_ask(HWND h);
 void dockdir_take(Surface* dock);          // folders can be dropped onto it
 void dockdir_leave(Surface* dock);
+bool open_with(const App& a, const vector<wstring>& files, bool really); // false: this one takes no files
 void pictures_open();
 void rename_open();
 void tidy_open();
@@ -1006,7 +1010,9 @@ bool carry_msg(Surface* s, UINT m, LPARAM l);
 POINT mouse_of(const Surface& s);          // on the whole screen
 void carry_lost(Surface* s);
 int bar_spot(POINT p, wstring& before);    // -1 not on a bar, 0 left, 1 right; before which widget, or at the end
-bool dock_spot(POINT p, wstring& before);
+bool dock_spot(POINT p, wstring& before, HMONITOR* m = nullptr);
+bool dock_under(Surface* dock, POINT p, App& a, vector<HWND>& win, RECT& at); // what of it lies there; files are held over it
+void dock_held(Surface* dock, const POINT* p); // nothing: they are gone again
 void shell_arrange();                      // bars and docks are painted again
 void card_add(const wstring& kind, const POINT* at = nullptr);
 void cards_arrange();
@@ -1597,3 +1603,55 @@ void groups_key(int n);
 void groups_open();
 void groups_end();
 void groups_rows(Surface& u, Rows& s);
+
+// ---------------------------------------------------------------- time for a program, the story of a month, how Windows started, football, long screenshots, clicks once more
+// (thirteen.cpp calls them; limit, story, boots, match, tall, tapes .cpp)
+void thirteen_init();
+void thirteen_tick(bool locked);           // once a second
+void thirteen_changed(const string& key);
+void thirteen_key(int n);                  // 460 to 479
+void thirteen_end();
+bool thirteen_go(const wstring& what);     // "barq:matches" and so on
+bool thirteen_test(int n, int l);          // for tests, 480 to 499
+wstring window_title(wstring t, const wstring& app); // panels.cpp: without the name of the program
+wstring note_read(const wstring& n);       // extras.cpp: the text of a note on the desktop
+void note_write(const wstring& n, const wstring& t);
+void side_touch(const char* part);         // this part of the board has something new: "side.match"
+
+void limit_tick(bool locked);
+void limit_menu(const App& a, POINT p);    // how long it may be used on a day
+void limit_rows(Surface& u, Rows& s);
+void limit_end();
+
+string usage_months();                     // what of older days is kept as one sum for each month: "2026-12|path|name|sec", and "2026-12|*|2026-12-24|sec" for the longest day
+void story_open();
+void story_tick();
+void story_rows(Surface& u, Rows& s);
+
+void boots_tick(bool locked);
+void boots_open();
+void boots_rows(Surface& u, Rows& s);
+
+void match_tick(bool locked);
+void match_changed(const string& key);
+void match_open();
+void match_end();
+bool match_wanted();
+void match_paint(Surface& u, Rc r, bool big); // what is played today; big: on the board
+wstring match_line();                      // "ريال مدريد 2 - 1 برشلونة · 61'" while a team of ours plays, or nothing
+void match_rows(Surface& u, Rows& s);
+
+void tall_open();                          // or stop
+void tall_end();
+extern bool tall_key_free;
+
+void tapes_init();
+void tapes_open();
+void tapes_record();                       // or stop
+void tapes_play(const wstring& name);
+void tapes_stop();
+void tapes_tick();
+void tapes_end();
+vector<wstring> tapes_names();
+extern bool tape_key_free;
+void tall_rows(Surface& u, Rows& s);        // thirteen.cpp: long screenshots and recordings

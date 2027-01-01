@@ -4,7 +4,7 @@
 
 const vector<SceneKind> scene_kinds = {
     {L"zombies", L"Zombies behind the glass", L"زومبيز ورا الشاشة"}, {L"eyes", L"Eyes in the dark", L"عيون بالعتمة"}, {L"sea", L"Under the sea", L"تحت البحر"},
-    {L"space", L"Space", L"الفضاء"}, {L"rain", L"Rain at night", L"مطر بالليل"}, {L"day", L"A valley in the light of the hour", L"وادي بضو الساعة"}, {L"music", L"Moves with the sound", L"بتتحرك مع الصوت"},
+    {L"space", L"Space", L"الفضاء"}, {L"rain", L"Rain at night", L"مطر بالليل"}, {L"day", L"A valley in the light of the hour", L"وادي بضو الساعة"}, {L"weather", L"The weather outside", L"زي الطقس برّا"}, {L"music", L"Moves with the sound", L"بتتحرك مع الصوت"},
 };
 
 static unsigned seed = 7;
@@ -677,6 +677,11 @@ struct Valley : Scene {
         l.sun = (t - up) / (down - up);
         return l;
     }
+    virtual float cover() const { return 0; }  // how much of the sky is behind clouds
+    virtual void shade(Light&) const {}
+    virtual void sky_more(Pic&, const Light&) {} // behind the hills, and in front of everything
+    virtual void front(Pic&, const Light&) {}
+    Light light_now() const { Light l = light_at(now); shade(l); return l; }
     static Col lit(unsigned c, const Light& l, float far_ = 0) { // a colour of the day in this light
         Col d = rgb(c), n{d.r * l.tint.r, d.g * l.tint.g, d.b * l.tint.b, 1};
         return mix(mix(n, fade(l.tint, 1), .12f), l.low, far_);
@@ -690,7 +695,7 @@ struct Valley : Scene {
         }
         turn += dt * (26 + gust), bits[0].dirty = true;
         float light = light_at(now).light;
-        bool day = light > .3f;
+        bool day = light > .3f && cover() < .9f;
         dusk = 1 - std::min(1.f, light * 2.4f);
         if (wait > 0) { wait -= dt; return; }
         bool any = false;
@@ -703,7 +708,7 @@ struct Valley : Scene {
         if (!any && day) { float y = rnd(.12f, .34f) * H; wait = rnd(12, 40); for (size_t i = 0; i < birds.size(); ++i) birds[i].x = -60 * k - i * 46.f * k, birds[i].y = y + std::abs((int)i - 2) * 24 * k, birds[i].v = 36 * k; }
     }
     void draw(Pic& p, Bit& b) override {
-        Light l = light_at(now);
+        Light l = light_now();
         if (!b.n) {
             p.push(mill.x, mill.y, k, k, fmodf(turn, 360));
             Col wood = lit(0x6a4a35, l), sail = lit(0xf4ead6, l);
@@ -727,18 +732,19 @@ struct Valley : Scene {
     void back(Pic& p) override {
         unsigned keep = seed;
         seed = 77;
-        Light l = light_at(now);
+        Light l = light_now();
+        const float clear = 1 - cover();
         p.sky({0, 0, W, H * .72f}, l.top, l.low), p.rect({0, H * .72f, W, H * .3f}, l.low);
         float night = 1 - std::min(1.f, l.light * 2.4f);
-        for (int i = 0; i < 170; ++i) { float x = rnd(0, W), y = rnd(0, H * .55f), r = rnd(.7f, 2.1f) * k, a = rnd(.3f, .95f); if (night > .02f) p.ell(x, y, r, r, rgb(0xffffff, a * night)); }
+        for (int i = 0; i < 170; ++i) { float x = rnd(0, W), y = rnd(0, H * .55f), r = rnd(.7f, 2.1f) * k, a = rnd(.3f, .95f); if (night * clear > .02f) p.ell(x, y, r, r, rgb(0xffffff, a * night * clear)); }
         auto arc = [&](float q) { return P2{W * (.1f + .8f * q), H * (.6f - .47f * sinf(std::clamp(q, 0.f, 1.f) * PI))}; };
-        if (l.sun > -.06f && l.sun < 1.06f) {
+        if (l.sun > -.06f && l.sun < 1.06f && clear > .1f) {
             P2 s = arc(l.sun);
             float low = 1 - sinf(std::clamp(l.sun, 0.f, 1.f) * PI);
-            Col c = mix(rgb(0xfff6d8), rgb(0xffb066), low * low);
+            Col c = fade(mix(rgb(0xfff6d8), rgb(0xffb066), low * low), clear);
             p.glow(s.x, s.y, 420 * k, fade(c, .5f)), p.glow(s.x, s.y, 150 * k, fade(c, .75f)), p.ell(s.x, s.y, 46 * k, 46 * k, c);
         }
-        if (night > .15f) {
+        if (night > .15f && clear > .1f) {
             float len = (float)(1440 - l.m[4] + l.m[1]), q = fmodf((float)(now - l.m[4] + 1440), 1440) / std::max(60.f, len);
             P2 s = arc(std::clamp(q, 0.f, 1.f));
             p.glow(s.x, s.y, 260 * k, rgb(0xcfd8ff, .28f * night)), p.ell(s.x, s.y, 36 * k, 36 * k, rgb(0xf2f0dc, night)), p.ell(s.x - 11 * k, s.y - 8 * k, 8 * k, 7 * k, rgb(0xd6d3bd, night)), p.ell(s.x + 13 * k, s.y + 10 * k, 10 * k, 9 * k, rgb(0xd6d3bd, night));
@@ -748,6 +754,7 @@ struct Valley : Scene {
             Col c = mix(mix(rgb(0xffffff), l.low, .35f), l.top, night * .8f);
             for (int j = 0; j < 5; ++j) p.ell(x + (j - 2) * 44 * s, y - (2 - std::abs(j - 2)) * 13 * s, (46 - std::abs(j - 2) * 7) * s, (25 - std::abs(j - 2) * 4) * s, fade(c, .30f));
         }
+        sky_more(p, l);
         ridge(p, .55f, .05f, 9, lit(0x7f97b8, l, .55f)), ridge(p, .61f, .035f, 8, lit(0x6f9a98, l, .35f)), ridge(p, .68f, .022f, 7, lit(0x6cae72, l, .16f));
         for (int i = 0; i < 26; ++i) { float x = rnd(0, W), s = rnd(.45f, .75f) * k; tree(p, x, H * rnd(.70f, .73f), s, l, .16f); }
         // the lake keeps the colours of the sky
@@ -768,7 +775,135 @@ struct Valley : Scene {
         ridge(p, .945f, .012f, 6, lit(0x4b9455, l));
         const unsigned fl[] = {0xffd34d, 0xff7a8a, 0xffffff, 0xc79bff};
         for (int i = 0; i < 130; ++i) { float x = rnd(0, W), y = H * rnd(.955f, 1), r = rnd(1.6f, 3.6f) * k; p.ell(x, y, r, r, lit(fl[i % 4], l)); }
+        front(p, l);
         seed = keep;
+    }
+};
+
+// ================================================================ the same valley under the weather of outside
+struct Weather_ : Valley { // Barq writes what it is like into "live.sky", "61:1": the code of the weather, and whether it is day
+    enum { DROPS = 70, CLOUDS = 4 };
+    struct D { float x, y, v, r; };
+    struct C { float x, y, s, v; };
+    vector<D> d;
+    vector<C> c;
+    int code = 0;
+    bool sample = false;
+    float t = 0, flash = 0, wait_ = 4, look_ = 0, bolt = .6f;
+    static int code_of() { return _wtoi(cfg.s("live.sky", L"1").c_str()); }
+    Weather_(float w, float h, int code_ = -1) : Valley(w, h, code_ >= 0 ? 1000 : 0), code(code_ >= 0 ? code_ : code_of()), sample(code_ >= 0) {
+        for (int i = 0; i < CLOUDS; ++i) c.push_back({W * (i + rnd(.1f, .9f)) / (float)CLOUDS, H * rnd(.07f, .2f), rnd(.8f, 1.35f) * k, rnd(5, 11) * k}), bits.push_back({{}, {}, true, 100 + i});
+        bits.push_back({{}, {}, true, 300});
+        for (int i = 0; i < DROPS; ++i) d.push_back({rnd(0, W), rnd(0, H), rnd(.8f, 1.2f), rnd(.7f, 1.3f)}), bits.push_back({{}, {}, true, 200 + i});
+        for (auto& b : bits) where(b);
+    }
+    bool fog() const { return code == 45 || code == 48; }
+    bool snow() const { return (code >= 71 && code <= 77) || code == 85 || code == 86; }
+    bool thunder() const { return code >= 95; }
+    bool rain() const { return (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || thunder(); }
+    int many() const { // how many drops or flakes
+        if (snow()) return code == 71 || code == 77 || code == 85 ? 40 : DROPS;
+        if (!rain()) return 0;
+        return code <= 55 ? 26 : code == 61 || code == 80 || code == 66 ? 42 : DROPS;
+    }
+    float cover() const override { return rain() || snow() || fog() || code == 3 ? 1.f : code == 2 ? .45f : 0.f; }
+    void shade(Light& l) const override {
+        float g = thunder() ? .78f : rain() ? .62f : snow() ? .5f : fog() ? .7f : code == 3 ? .45f : 0;
+        if (g <= 0) return;
+        auto grey = [&](Col x, float bright) { float y = (x.r * .3f + x.g * .59f + x.b * .11f) * bright; return mix(x, Col{y * .94f, y, y * 1.07f, 1}, g); };
+        float b = thunder() ? .55f : rain() ? .74f : 1.f;
+        l.top = grey(l.top, b), l.low = grey(l.low, b), l.tint = grey(l.tint, rain() ? .86f : 1);
+        if (snow() || fog()) l.low = mix(l.low, l.tint, .3f);
+    }
+    P2 near_(const Bit& b) const override { return b.n >= 200 ? P2{1, 1} : b.n >= 100 ? P2{.2f, .2f} : Valley::near_(b); }
+    void where(Bit& b) { // its box
+        if (b.n == 300) { b.box = flash > 0 ? Rc{W * bolt - 70 * k, H * .1f, 140 * k, H * .42f} : Rc{}; return; }
+        if (b.n >= 200) {
+            D& a = d[b.n - 200];
+            if (b.n - 200 >= many()) b.box = {};
+            else if (snow()) b.box = {a.x - 7 * k, a.y - 7 * k, 14 * k, 14 * k};
+            else b.box = {a.x - 11 * k, a.y - 3 * k, 22 * k, 46 * k};
+        } else if (b.n >= 100) {
+            C& a = c[b.n - 100];
+            if (code == 0 || fog() ? b.n > 100 : false) b.box = {};
+            else b.box = {a.x - 150 * a.s, a.y - 62 * a.s, 300 * a.s, 106 * a.s};
+        }
+    }
+    void step(float dt, P2 q) override {
+        t += dt;
+        if (!sample && (look_ -= dt) < 0) {
+            look_ = 3;
+            if (int n = code_of(); n != code) { code = n, stale = true; for (auto& b : bits) if (b.n >= 100) where(b), b.dirty = true; }
+        }
+        Valley::step(dt, q);
+        bool wet = rain(), fall = wet || snow();
+        if (fall) for (int i = 1; i <= 5; ++i) if (birds[i - 1].x > -50 * k) birds[i - 1].x = -60 * k, bits[i].dirty = true, box(bits[i]); // they have gone home
+        for (auto& b : bits) {
+            if (b.n < 100) continue;
+            if (b.n == 300) {
+                if (!thunder()) continue;
+                if (flash > 0) { if ((flash -= dt) <= 0) b.dirty = true, where(b); }
+                else if ((wait_ -= dt) < 0) wait_ = rnd(5, 16), flash = .16f, bolt = rnd(.2f, .85f), b.dirty = true, where(b);
+            } else if (b.n >= 200) {
+                if (b.n - 200 >= many()) continue;
+                D& a = d[b.n - 200];
+                if (wet) a.y += a.v * (code <= 55 ? 620 : 900) * k * dt, a.x -= a.v * 150 * k * dt;
+                else a.y += a.v * 62 * k * dt, a.x += sinf(t * .9f + b.n) * 22 * k * dt;
+                if (a.y > H + 8 * k || a.x < -20 * k) a.y = rnd(-60, -10) * k, a.x = rnd(0, 1.12f) * W;
+                b.dirty = true, where(b);
+            } else {
+                C& a = c[b.n - 100];
+                if (b.box.w <= 0) continue;
+                float was = floorf(a.x);
+                a.x += a.v * (rain() ? 2 : 1) * dt;
+                if (a.x - 150 * a.s > W) a.x = -150 * a.s;
+                if (floorf(a.x) != was) b.dirty = true, where(b); // not faster than a dot at a time
+            }
+        }
+    }
+    void draw(Pic& p, Bit& b) override {
+        if (b.n < 100) return Valley::draw(p, b);
+        if (b.box.w <= 0) return;
+        Light l = light_now();
+        float night = 1 - std::min(1.f, l.light * 2.4f);
+        if (b.n == 300) {
+            float x = W * bolt, y = H * .11f, s = H * .04f;
+            unsigned keep = seed;
+            seed = (unsigned)(bolt * 1000);
+            vector<P2> v{{x, y}};
+            for (int i = 1; i < 10; ++i) v.push_back({x + rnd(-46, 46) * k, y + s * i});
+            seed = keep;
+            return p.curve(v, 9 * k, rgb(0xcfd8ff, .25f), false), p.curve(v, 2.6f * k, rgb(0xffffff, .95f), false);
+        }
+        if (b.n >= 200) {
+            D& a = d[b.n - 200];
+            if (snow()) { float r = (1.8f + 2.6f * (a.r - .7f)) * k; p.ell(a.x, a.y, r * 1.6f, r * 1.6f, rgb(0xffffff, .22f)), p.ell(a.x, a.y, r, r, rgb(0xffffff, .92f)); }
+            else p.line(a.x + 7 * k, a.y, a.x, a.y + 38 * k * a.r * .8f, 1.5f * k, mix(rgb(0xe6eef8, .45f), rgb(0x9fb2d8, .4f), night));
+            return;
+        }
+        C& a = c[b.n - 100];
+        bool dark = rain();
+        Col base = mix(mix(rgb(dark ? 0x8a93a3 : 0xffffff), l.low, .3f), l.top, night * .75f);
+        for (int j = 0; j < 5; ++j) { float u = (float)std::abs(j - 2); p.ell(a.x + (j - 2) * 48 * a.s, a.y - (2 - u) * 13 * a.s, (50 - u * 8) * a.s, (30 - u * 5) * a.s, fade(base, dark ? .5f : .42f)); }
+    }
+    void sky_more(Pic& p, const Light& l) override { // a closed sky
+        if (cover() < .9f || fog()) return;
+        float night = 1 - std::min(1.f, l.light * 2.4f);
+        for (int i = 0; i < 26; ++i) {
+            float x = rnd(-.05f, 1.05f) * W, y = rnd(-.02f, .3f) * H, s = rnd(1.5f, 3.2f) * k;
+            Col c = mix(mix(rgb(thunder() ? 0x4c5364 : rain() ? 0x7b8494 : 0xd5dbe4), l.low, .35f), l.top, night * .7f);
+            for (int j = 0; j < 4; ++j) p.ell(x + (j - 1.5f) * 52 * s, y - (j % 3) * 9 * s, 62 * s, 27 * s, fade(c, .17f));
+        }
+    }
+    void front(Pic& p, const Light& l) override {
+        if (snow()) { // it has been lying there for a while
+            p.rect({0, H * .6f, W, H * .4f}, fade(mix(rgb(0xf4f8ff), l.tint, .3f), .2f));
+            vector<P2> v{{-20, H + 20}, {-20, H * .95f}};
+            for (int i = 0; i <= 8; ++i) v.push_back({W * i / 8, H * (.955f + rnd(-.01f, .01f))});
+            v.push_back({W + 20, H + 20}), p.shape(v, mix(rgb(0xf6faff), l.tint, .35f));
+        }
+        if (fog()) for (int i = 0; i < 16; ++i) { float y = H * (.34f + .045f * i); p.ell(W * rnd(0, 1), y, W * rnd(.4f, .7f), H * .07f, fade(mix(rgb(0xe6ebf0), l.tint, .4f), .2f)); }
+        if (rain()) p.rect({0, H * .5f, W, H * .5f}, fade(mix(rgb(0x6a7688), l.tint, .3f), .13f));
     }
 };
 
@@ -847,6 +982,8 @@ std::unique_ptr<Scene> scene_make(const wstring& k, int w, int h) {
     if (k == L"sea") return std::make_unique<Sea>((float)w, (float)h);
     if (k == L"space") return std::make_unique<Space>((float)w, (float)h);
     if (k == L"day" || k == L"day:sample") return std::make_unique<Valley>((float)w, (float)h, k == L"day" && !demo ? 0 : 1000);
+    if (k == L"weather") return std::make_unique<Weather_>((float)w, (float)h, demo ? 61 : -1);
+    if (k.rfind(L"weather:", 0) == 0) return std::make_unique<Weather_>((float)w, (float)h, _wtoi(k.c_str() + 8));
     if (k == L"music") return std::make_unique<Music>((float)w, (float)h);
     if (k == L"rain") return std::make_unique<Rain>((float)w, (float)h);
     return nullptr;
@@ -859,9 +996,12 @@ void scene_still(Pic& p, const wstring& kind, int w, int h) {
     for (auto& b : s->bits) s->draw(p, b);
 }
 bool selftest_scenes() { // what a step moves stays inside the box that is painted again
-    bool ok = scene_kinds.size() == 7;
-    for (int deep = 0; deep < 2; ++deep) for (auto& k : scene_kinds) {
-        auto s = scene_make(k.id, 480, 270);
+    bool ok = scene_kinds.size() == 8;
+    vector<wstring> kinds;
+    for (auto& k : scene_kinds) kinds.push_back(k.id);
+    for (const wchar_t* c : {L"weather:0", L"weather:2", L"weather:45", L"weather:65", L"weather:75", L"weather:95"}) kinds.push_back(c);
+    for (int deep = 0; deep < 2; ++deep) for (auto& k : kinds) {
+        auto s = scene_make(k, 480, 270);
         if (!s) return false;
         s->deep = deep;
         vector<uint32_t> back = pic_pixels(480, 270, [&](Pic& p) { s->back(p); });

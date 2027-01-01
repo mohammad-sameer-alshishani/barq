@@ -359,7 +359,9 @@ struct Island : Surface {
         Fast fa;
         bool fast = !pr.stage && fast_watch(fa); // in Ramadan it counts to iftar, and to the end of suhoor
         if (fast) small_ = fast_words(fa), watch = true;
-        wstring load = watch ? L"" : down_line(); // so does something that is being downloaded
+        wstring load = watch ? L"" : match_line(); // so does the score of a match, or something that is being downloaded
+        bool ball = !load.empty();
+        if (!watch && !ball) load = down_line();
         if (!load.empty()) small_ = load;
         float ww = art ? waves_room() : 0; // sound waves beside the cover
         float dw = small_.empty() ? 0 : !load.empty() ? std::min(300.f, std::ceil((tw(small_, 13) + 34) / 20) * 20) : tw(small_, 13, watch ? 600 : 400) + (watch ? 34 : 8); // in steps, or every digit would move it
@@ -528,7 +530,8 @@ struct Island : Surface {
                 if (pr.stage == 2) ring(x + 11, r.cy(), 7, 2.6f, 1 - pr.done, c, fade(th.fill2, a));
                 else emoji(fast ? L"\U0001F319" : L"\U0001F54C", {x, r.y, 22, r.h}, 14);
                 text(small_, {x + 26, r.y, dw - 22, r.h - 1}, 13, pr.stage ? t : d, LEFT, 600), x += dw;
-            } else if (!load.empty()) glyph(0xE896, {x, r.y, 22, r.h}, 12, c), text(small_, {x + 26, r.y, dw - 26, r.h - 1}, 13, d), x += dw;
+            } else if (ball) emoji(L"\u26BD", {x, r.y, 22, r.h}, 13), text(small_, {x + 26, r.y, dw - 22, r.h - 1}, 13, t, LEFT, 600), x += dw;
+            else if (!load.empty()) glyph(0xE896, {x, r.y, 22, r.h}, 12, c), text(small_, {x + 26, r.y, dw - 26, r.h - 1}, 13, d), x += dw;
             else if (dw) text(small_, {x, r.y, dw + 2, r.h - 1}, 13, d), x += dw;
             if (lw) ring(x + 9, r.cy(), 6, 2.4f, left_full, c, th.fill2), text(left_, {x + 22, r.y, lw, r.h - 1}, 13, t, LEFT, 600), x += lw;
             if (fw) glyph(0xE838, {x + 2, r.y, 16, r.h}, 12, c), text(held_, {x + 22, r.y, fw, r.h - 1}, 12.5f, t, LEFT, 600);
@@ -551,6 +554,7 @@ static std::unordered_map<wstring, ULONGLONG> bounce;
 struct Dock;
 static void peek_show(Dock* d, const DockItem& i, RECT r);
 static void peek_hide(bool now = false);
+static bool several_docks() { return GetSystemMetrics(SM_CMONITORS) > 1 && cfg.s("dock.screens", L"all") != L"main"; }
 
 struct Dock : Surface {
     Dock() { stays = lays_itself = true; }
@@ -565,6 +569,7 @@ struct Dock : Surface {
     static constexpr const wchar_t* OWN = L"barq:own"; // the place of Barq's own windows
     bool own_any = false, own_on = false;
     bool veil = false;
+    bool files_over = false; // something is dragged over it
     bool settled = true; // the room it keeps begins at the very edge of the screen
     bool roomy = false;  // it keeps room for itself
     int tries = 0;
@@ -574,7 +579,7 @@ struct Dock : Surface {
     void build() {
         items.clear();
         bool here = cfg.b("dock.here", true);
-        for (auto& p : pins) items.push_back({p, {}, true});
+        for (auto& p : pins) if (pin_here(p, mon)) items.push_back({p, {}, true});
         for (auto& w : wins) {
             if (here && w.mon != mon && !demo) continue;
             auto i = std::find_if(items.begin(), items.end(), [&](auto& x) { return x.app.key == w.key; });
@@ -669,10 +674,12 @@ struct Dock : Surface {
         v.push_back({1, i.win.empty() ? T(L"Open", L"فتح") : T(L"New window", L"نافذة جديدة")});
         if (!dockdir_is(i.app)) v.push_back({2, T(L"Run as administrator", L"تشغيل كمسؤول")});
         v.push_back({3, i.pin ? T(L"Remove from dock", L"إزالة من الدوك") : T(L"Keep in dock", L"تثبيت بالدوك")});
+        if (i.pin && several_docks()) v.push_back({13, i.app.on.empty() ? T(L"Only in this dock", L"بس بدوك هالشاشة") : T(L"In the docks of all screens", L"بدوك كل الشاشات")});
         HWND one = i.win.empty() ? nullptr : std::find(i.win.begin(), i.win.end(), fg) != i.win.end() ? fg : i.win[0];
         int pale = one ? win_pale(one) : 100;
         if (one) v.push_back({6, wstring(win_on_top(one) ? L"✓  " : L"") + T(L"Always in front", L"فوق الكل دايماً")}), v.push_back({7, pale < 100 ? T(L"Solid again", L"رجّعها مش شفافة") : T(L"See-through", L"شفافة")}), menu_more(v, 10, one, i.app.key);
         if (nest_has(i.app.key) && cfg.b("nest.on", true)) v.push_back({12, T(L"Forget its home", L"انسى بيته")});
+        if (cfg.b("limit.on", true) && !dockdir_is(i.app)) v.push_back({14, T(L"Time limit...", L"حد وقت لليوم...")});
         if (!i.win.empty()) v.push_back({4, i.win.size() > 1 ? T(L"Close all windows", L"إغلاق كل النوافذ") : T(L"Close", L"إغلاق")});
         if (!i.win.empty() && stop_can(i.app.target)) v.push_back({9, T(L"End task", L"إنهاء المهمة (End task)")});
         v.push_back({0, L""}), v.push_back({8, T(L"Arrange by dragging", L"تعديل بالسحب")}), v.push_back({5, T(L"Dock settings", L"إعدادات الدوك")});
@@ -681,7 +688,17 @@ struct Dock : Surface {
         else if (r >= 100) activate(i.win[r - 100]);
         else if (r == 1) bounce[i.app.key] = GetTickCount64(), launch(i.app);
         else if (r == 2) launch(i.app, true);
-        else if (r == 3) { pin(i.app, !i.pin); shell_update(true); }
+        else if (r == 3) {
+            if (i.pin) pin_off(i.app, mon);
+            else {
+                App a = i.app;
+                for (auto& p : pins) if (p.key == a.key) a = p, a.on += L"," + mon_name(mon); // another dock has it
+                if (!pinned(a.key) && cfg.b("dock.each", false) && several_docks()) a.on = mon_name(mon);
+                pin(a, true);
+            }
+            shell_update(true);
+        } else if (r == 13) pin_only(i.app, i.app.on.empty() ? mon : nullptr), shell_update(true), settings_touch();
+        else if (r == 14) limit_menu(i.app, p);
         else if (r == 4) for (HWND w : i.win) PostMessageW(w, WM_CLOSE, 0, 0);
         else if (r == 9) stop_windows(i.win, i.app.name);
         else if (r == 5) settings_open(L"dock");
@@ -792,8 +809,8 @@ struct Dock : Surface {
                     if (e.kind == RCLICK) menu(i, e.screen);
                     else if (!arranging) use(i, e);
                 }, CLICK | RCLICK | MCLICK | WHEEL | DOWN | DRAG, i.win.empty() || !cfg.b("dock.peek", true) ? i.app.name : L"");
-                if (arranging && i.pin && !carry.kind) arrange_badge(*this, k ^ 55, r.x - 5, r.y - 5, [a = i.app] { pin(a, false), shell_update(true); });
-                if (hot == k && peeked != k && !held && !arranging) {
+                if (arranging && i.pin && !carry.kind) arrange_badge(*this, k ^ 55, r.x - 5, r.y - 5, [a = i.app, m = mon] { pin_off(a, m), shell_update(true); });
+                if (hot == k && peeked != k && !held && !arranging && !files_over) {
                     peeked = k;
                     if (!i.win.empty() && cfg.b("dock.peek", true)) {
                         RECT rr{px + (int)(px_ * s), py + (int)(by * s), px + (int)((px_ + w) * s), py + ph};
@@ -977,11 +994,33 @@ int bar_spot(POINT p, wstring& before) {
     }
     return -1;
 }
-bool dock_spot(POINT p, wstring& before) {
+bool dock_under(Surface* d, POINT p, App& a, vector<HWND>& win, RECT& at) {
+    auto* k = dynamic_cast<Dock*>(d);
+    if (!k) return false;
+    float x = (p.x - k->px) / k->s, y = (p.y - k->py) / k->s;
+    for (size_t n = k->hits.size(); n-- > 0;) {
+        auto& h = k->hits[n];
+        if (!h.r.has(x, y)) continue;
+        for (auto& i : k->items) if (h.id == idw("dock", i.app.key)) {
+            if (i.app.key == Dock::OWN) return false;
+            a = i.app, win = i.win, at = {k->px + (int)(h.r.x * k->s), k->py + (int)(h.r.y * k->s), k->px + (int)(h.r.r() * k->s), k->py + (int)(h.r.b() * k->s)};
+            return true;
+        }
+    }
+    return false;
+}
+void dock_held(Surface* d, const POINT* p) { // no messages of the mouse come while something is dragged: this stands in for them
+    if (auto* k = dynamic_cast<Dock*>(d)) k->files_over = p != nullptr;
+    d->mx = p ? (p->x - d->px) / d->s : -1e6f, d->my = p ? (p->y - d->py) / d->s : -1e6f, d->hot = 0;
+    if (p) { d->hot = id("files"); for (size_t n = d->hits.size(); n-- > 0;) if (d->hits[n].r.has(d->mx, d->my)) { d->hot = d->hits[n].id; break; } }
+    d->touch();
+}
+bool dock_spot(POINT p, wstring& before, HMONITOR* m) {
     for (auto& s : screens) {
         if (!s.dock || !s.dock->shown) continue;
         float x = (p.x - s.dock->px) / s.dock->s, y = (p.y - s.dock->py) / s.dock->s, by = Dock::size() + 6;
         if (x < s.dock->room.x - by || x > s.dock->room.r() + by || y < s.dock->room.y - 44 || y > s.dock->H()) continue;
+        if (m) *m = s.m;
         return before = next_of(s.dock->spots, x, carry.app.key), true;
     }
     return false;
@@ -1057,7 +1096,7 @@ void shell_tick() {
     wstring now = time_text();
     PrayNow p;
     Fast fa;
-    bool live = (media.any && media.playing) || (pray_watch(p) && p.stage == 2) || (fast_watch(fa) && fa.left < 602) || !down_line().empty();
+    bool live = (media.any && media.playing) || (pray_watch(p) && p.stage == 2) || (fast_watch(fa) && fa.left < 602) || !down_line().empty() || !match_line().empty();
     for (auto& s : screens) {
         if (s.full) continue;
         if (s.bar) if (auto g = s.bar->signature(); g != s.bar->sig) s.bar->sig = g, s.bar->touch();

@@ -3,7 +3,8 @@
 #include "core.h"
 #include <random>
 
-static struct { ComPtr<ID2D1Bitmap> now, was; wstring file; int w = 0, h = 0; unsigned n = 0; bool busy = false, bad = false, asked = false, folder = false; ULONGLONG next = 0; } photo;
+struct Photo { ComPtr<ID2D1Bitmap> now, was; wstring file; int w = 0, h = 0; unsigned n = 0; bool busy = false, bad = false, asked = false, folder = false; ULONGLONG next = 0; };
+static Photo photos[2]; // the card on the desktop, and the one on the board: each has its own size
 
 static bool picture(const wstring& f) {
     static const wchar_t* ext[] = {L".jpg", L".jpeg", L".png", L".webp", L".bmp", L".gif", L".heic", L".tif", L".tiff", L".jxl", L".avif"};
@@ -61,53 +62,58 @@ static bool photo_read(const wstring& file, int w, int h, vector<uint32_t>& out)
     out.resize((size_t)w * h);
     return SUCCEEDED(src->CopyPixels(nullptr, w * 4, (UINT)out.size() * 4, (BYTE*)out.data()));
 }
-static void photo_load(bool other) {
+static void photo_load(Photo& photo, bool other) {
     if (photo.busy || photo.w < 1 || demo) return;
     wstring path = cfg.s("photo.path");
     if (path.empty()) return;
     photo.busy = photo.asked = true;
     photo.next = GetTickCount64() + (ULONGLONG)(std::max(1.f, cfg.f("photo.every", 30)) * 60000);
-    bg([path, other, old = photo.file, w = photo.w, h = photo.h, shuffle = cfg.b("photo.mix", true)] {
+    bg([at = &photo, path, other, old = photo.file, w = photo.w, h = photo.h, shuffle = cfg.b("photo.mix", true)] {
         bool dir = PathIsDirectoryW(path.c_str());
         wstring f = !dir ? path : other || old.empty() || !PathFileExistsW(old.c_str()) ? photo_next(path, old, shuffle) : old;
         vector<uint32_t> px;
         bool ok = !f.empty() && photo_read(f, w, h, px);
-        ui([ok, f, w, h, dir, path, px = std::move(px)] {
+        ui([at, ok, f, w, h, dir, path, px = std::move(px)] {
+            Photo& photo = *at;
             photo.busy = false;
-            if (path != cfg.s("photo.path")) return photo_load(true); // chosen anew meanwhile
+            if (path != cfg.s("photo.path")) return photo_load(photo, true); // chosen anew meanwhile
             photo.bad = !ok, photo.folder = dir;
             if (!f.empty()) photo.file = f; // also when it can not be read: the next one comes after it
             if (ok) photo.was = photo.file == f && w == photo.w ? photo.now : nullptr, photo.now = make_bitmap(px.data(), w, h), ++photo.n;
             else if (!dir) photo.now = nullptr;
-            cards_tick(true);
+            at == photos ? cards_tick(true) : side_touch("side.photo");
         });
     });
 }
 void photo_again() { // other settings
     static wstring was;
     if (wstring p = cfg.s("photo.path"); p != was) {
-        was = p, photo.file.clear(), photo.bad = false;
-        if (p.empty()) photo.now = photo.was = nullptr, photo.folder = false, cards_tick(true); // taken away again
-        else photo_load(true);
+        was = p;
+        for (auto& photo : photos) {
+            photo.file.clear(), photo.bad = false;
+            if (p.empty()) photo.now = photo.was = nullptr, photo.folder = false, cards_tick(true), side_touch("side.photo"); // taken away again
+            else photo_load(photo, true);
+        }
     }
-    photo.next = GetTickCount64() + (ULONGLONG)(std::max(1.f, cfg.f("photo.every", 30)) * 60000);
+    for (auto& photo : photos) photo.next = GetTickCount64() + (ULONGLONG)(std::max(1.f, cfg.f("photo.every", 30)) * 60000);
 }
 void photo_tick() {
-    if (!photo.folder || !photo.now || play.on || cfg.f("photo.every", 30) <= 0 || GetTickCount64() < photo.next) return;
-    photo_load(true);
+    for (auto& photo : photos) if (photo.folder && photo.now && !play.on && cfg.f("photo.every", 30) > 0 && GetTickCount64() >= photo.next) photo_load(photo, true);
 }
-void photo_gone() { photo.now = photo.was = nullptr, photo.w = 0, photo.asked = false; } // no card shows it
+void photo_gone(int n) { Photo& photo = photos[n]; photo.now = photo.was = nullptr, photo.w = 0, photo.asked = false; } // no card shows it
 static SIZE photo_shape() { wstring s = cfg.s("photo.shape", L"wide"); return s == L"tall" ? SIZE{250, 350} : s == L"square" ? SIZE{290, 290} : SIZE{370, 260}; }
 bool photo_size(const wstring& kind, SIZE& z) { if (kind != L"photo") return false; z = photo_shape(); return true; }
 bool photo_click(const wstring& kind) {
-    if (kind != L"photo") return false;
+    if (kind != L"photo" && kind != L"photo:side") return false;
+    Photo& photo = photos[kind != L"photo"];
     if (cfg.s("photo.path").empty() || (photo.bad && !photo.folder)) settings_open(L"cards");
-    else if (photo.folder) photo_load(true);
+    else if (photo.folder) photo_load(photo, true);
     else run(photo.file);
     return true;
 }
 bool photo_card(Surface& u, const wstring& kind, Rc r) {
-    if (kind != L"photo") return false;
+    if (kind != L"photo" && kind != L"photo:side") return false;
+    Photo& photo = photos[kind != L"photo"];
     int w = (int)std::lround(r.w * u.s), h = (int)std::lround(r.h * u.s);
     if (demo) { // a landscape of our own
         static ComPtr<ID2D1Bitmap> b;
@@ -116,7 +122,7 @@ bool photo_card(Surface& u, const wstring& kind, Rc r) {
         return true;
     }
     if (w > photo.w + 1 || h > photo.h + 1 || std::abs((float)w / h - (float)photo.w / std::max(1, photo.h)) > .03f) photo.w = w, photo.h = h, photo.asked = false; // larger, or another shape: read it anew
-    if (!photo.asked) ui([] { photo_load(false); });
+    if (!photo.asked) ui([at = &photo] { photo_load(*at, false); });
     float rad = 26 * th.radius;
     if (photo.now) {
         float a = u.to(id("photo", photo.n), 1, 5); // from the one before to this one

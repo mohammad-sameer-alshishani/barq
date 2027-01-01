@@ -14,12 +14,12 @@ static const Group groups[GROUPS] = {
     {L"Look, bar, dock and island", L"الشكل والبار والدوك والجزيرة", L"", L"", 0xE790,
      "look.accent w;look.auto b;look.autowin b;look.blur n .1 1;look.glass n 0 1;look.motion b;look.radius n 0 1;look.shadow b;look.song b;look.style w;look.time b;theme.is w;"
      "bar.disk w;bar.h n 26 48;bar.join b;bar.left w;bar.right w;bar.on b;bar.screens w;bar.shape w;bar.titles b;"
-     "dock.bin b;dock.folders b;dock.here b;dock.mag n 0 1;dock.mode w;dock.on b;dock.peek b;dock.screens w;dock.size n 28 72;dock.start b;dock.dirlist b;dock.dirnew b;"
+     "dock.bin b;dock.folders b;dock.here b;dock.mag n 0 1;dock.mode w;dock.on b;dock.peek b;dock.screens w;dock.size n 28 72;dock.start b;dock.dirlist b;dock.dirnew b;dock.drop b;dock.each b;"
      "island.apps b;island.bounce b;island.copy b;island.date b;island.hijri b;island.hover b;island.lang b;island.look w;island.on b;island.scroll b;island.timer b;island.track b;island.volume b;"
      "clock.bare b;clock.font w;clock.home b;clock.sec b;general.clock w;general.lang w;general.sunday b;quick.apps b"},
     {L"Desktop: cards, wallpapers, characters", L"سطح المكتب: الكروت والخلفيات والشخصيات", L"", L"", 0xE8B9,
      "cards w;cards.on b;cards.glass n 0 1;note.paper n 0 20;note.size n 12 30;photo.every n 1 1440;photo.mix b;photo.shape w;live.on b;live.bat b;live.depth b;live.fps n 5 60;live.mouse b;wall.fit w;"
-     "snow.on b;snow.bat b;snow.much n 1 3;snow.pile b;snow.screen w;snow.what w;snow.wind n -1 1;side.on b;side.order w;side.split n .3 .7;side.waves b;side.clock b;side.pray b;side.song b;side.sky b;side.todo b;side.back w;season.on b;season.colour b;season.dock b;season.hang b;season.screen w;"
+     "snow.on b;snow.bat b;snow.much n 1 3;snow.pile b;snow.screen w;snow.what w;snow.wind n -1 1;side.on b;side.order w;side.split n .3 .7;side.waves b;side.clock b;side.pray b;side.song b;side.sky b;side.todo b;side.photo b;side.month b;side.pc b;side.paper b;side.match b;side.back w;season.on b;season.colour b;season.dock b;season.hang b;season.screen w;"
      "pet.on b;pet.climb b;pet.follow b;pet.list w;pet.often w;pet.play b;pet.screen w;pet.size n .5 2;pet.speed n .4 2;pet.talk b;pet.top b;"
      "calm.on b;calm.main b;calm.min n 1 60"},
     {L"Windows and tools", L"النوافذ والأدوات", L"With the places of windows, without their titles", L"مع أماكن النوافذ، بدون عناوينها", 0xE737,
@@ -27,12 +27,12 @@ static const Group groups[GROUPS] = {
      "dim.much n .1 .95;gif.fps n 5 30;gif.secs n 3 15;gif.size n 0 4000;gif.mouse b;ink.fade b;ink.look w;ink.secs n 1 20;pick.form w;shot.look w;shot.tool n 0 9;pics.q n 10 100;pics.side n 0 20000;pics.to w;"
      "peekfile.on b;plain.key b;clip.max n 5 100;clip.paste b;shelf.on b;shelf.clear b;board.look w;overlay.on b;overlay.at n 0 9;overlay.back n 0 1;overlay.size n .8 1.8;overlay.items w;"
      "game.on b;game.say b;game.apps t;game.rest b;game.rest.min n 15 300;games.sort n 0 5;games.find b;float.keep b;bat.on b;bat.low n 0 50;disk.watch b;heavy.on b;heavy.cpu n 10 90;heavy.min n 1 30;heavy.mem n 10 90;heavy.every n 0 10;"
-     "help.show b;help.always t;again.on b;again.place b;again.not t;tasks.own b;start.files b;start.orders b;start.twist b;pip.on b;pip.game b;pip.awake b;mini.big b;mode.place b;mode.pray b;mode.quick b;rules.say b;wheel.on b;hotkey.on b;hotkey.front b"},
+     "help.show b;help.always t;again.on b;again.place b;again.not t;tasks.own b;start.files b;start.orders b;start.twist b;start.windows b;tall.on b;tape.on b;boots.on b;boots.say b;pip.on b;pip.game b;pip.awake b;mini.big b;mode.place b;mode.pray b;mode.quick b;rules.say b;wheel.on b;hotkey.on b;hotkey.front b"},
     {L"Your day: prayer, weather, focus", L"يومك: الصلاة والطقس والتركيز", L"With the city you chose", L"مع المدينة اللي اخترتها", 0xE787,
      "pray.on b;pray.adhan n 1 10;pray.before n 0 60;pray.game b;pray.hanafi b;pray.home b;pray.isl b;pray.method w;pray.not w;pray.pause b;pray.show w;iqama.on b;iqama.near n 0 15;adhkar.on b;adhkar.am b;adhkar.pm b;adhkar.am.after n 0 120;adhkar.pm.after n 0 120;"
      "hijri.on b;hijri.shift n -2 2;zikr.min n 1 60;zikr.mode w;zikr.mine t;quran.page n 1 604;quran.pages n 1 40;ramadan.imsak n 0 30;ramadan.isl w;ramadan.mode w;ramadan.say b;ramadan.tarawih n 0 120;"
      "weather.city t;weather.lat n -90 90;weather.lon n -180 180;weather.unit w;city.list t;soon.list t;soon.islam b;occ.say b;occ.show w;morning.on b;morning.hour n 0 14;morning.secs n 15 120;morning.zikr b;"
-     "focus.work n 5 90;focus.rest n 1 30;focus.long n 5 60;focus.cycle b;focus.again b;focus.quiet b;eyes.on b;eyes.every n 10 90;eyes.secs n 5 120;remind.on b;remind.sound b;remind.snooze n 1 120;night.on b;night.k n .1 1;night.slow n 5 120;night.game b;night.end w;tone.vol n .05 1"},
+     "match.teams w;match.leagues w;match.goal b;match.soon b;match.isl b;limit.on b;story.keep b;story.say b;focus.work n 5 90;focus.rest n 1 30;focus.long n 5 60;focus.cycle b;focus.again b;focus.quiet b;eyes.on b;eyes.every n 10 90;eyes.secs n 5 120;remind.on b;remind.sound b;remind.snooze n 1 120;night.on b;night.k n .1 1;night.slow n 5 120;night.game b;night.end w;tone.vol n .05 1"},
     {L"Notes, to-dos, habits, reminders, whiteboard", L"الملاحظات والمهام والعادات والتذكيرات واللوح", L"What you wrote yourself. The file is not encrypted.", L"اللي كتبته إنت. والملف مش مشفّر.", 0xE70B, ""},
     {L"Your own cards and looks", L"كروتك وأشكالك", L"", L"", 0xF246, ""},
     {L"Badges and the growing character", L"الأوسمة والشخصية اللي بتكبر", L"", L"", 0xE734,

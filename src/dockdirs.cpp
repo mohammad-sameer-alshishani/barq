@@ -1,6 +1,7 @@
 // Folders in the dock: a click shows what is in them, right above the dock. They are kept among the pinned programs.
 #include "filewin.h"
 #include <ole2.h>
+#include <shobjidl.h>
 
 bool dockdir_is(const App& a) { return a.key.rfind(L"dir:", 0) == 0; }
 void dockdir_pin(const wstring& dir) {
@@ -12,10 +13,50 @@ void dockdir_pin(const wstring& dir) {
 void dockdir_ask(HWND h) { for (auto& d : files_ask(h, false)) dockdir_pin(d); }
 
 // ================================================================ dropped onto the dock
+static wstring exe_for(const App& a) { // the file of the program itself, which takes others as words behind its name
+    for (const wstring* s : {&a.target, &a.key}) { wstring l = lower(*s); if (l.size() > 6 && l[1] == L':' && l.ends_with(L".exe") && !l.ends_with(L"\\update.exe")) return *s; }
+    return L"";
+}
+static wstring quoted(const vector<wstring>& v) { wstring o; for (auto& f : v) o += (o.empty() ? L"\"" : L" \"") + f + L"\""; return o; }
+bool open_with(const App& a, const vector<wstring>& files, bool really) {
+    if (dockdir_is(a) || files.empty() || a.key.ends_with(L"\\explorer.exe")) return false;
+    wstring exe = exe_for(a);
+    if (!exe.empty()) {
+        if (really && !only_said(L"open " + exe + L" " + quoted(files))) run(exe, (a.args.empty() || exe != a.target ? L"" : a.args + L" ") + quoted(files));
+        return true;
+    }
+    if (a.target.find(L'!') == wstring::npos) return false; // neither a file nor a program of the Store
+    if (!really || only_said(L"open " + a.target + L" " + quoted(files))) return true;
+    bg([id_ = a.target, files, name = a.name] {
+        HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED), ok = E_FAIL;
+        {
+            vector<PIDLIST_ABSOLUTE> ids;
+            for (auto& f : files) if (PIDLIST_ABSOLUTE p = nullptr; SUCCEEDED(SHParseDisplayName(f.c_str(), nullptr, &p, 0, nullptr)) && p) ids.push_back(p);
+            ComPtr<IShellItemArray> v;
+            ComPtr<IApplicationActivationManager> m;
+            DWORD pid = 0;
+            if (!ids.empty() && SUCCEEDED(SHCreateShellItemArrayFromIDLists((UINT)ids.size(), (LPCITEMIDLIST*)ids.data(), &v)) && SUCCEEDED(CoCreateInstance(CLSID_ApplicationActivationManager, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&m))))
+                CoAllowSetForegroundWindow(m.Get(), nullptr), ok = m->ActivateForFile(id_.c_str(), v.Get(), nullptr, &pid);
+            for (auto p : ids) CoTaskMemFree(p);
+        }
+        if (SUCCEEDED(hr)) CoUninitialize();
+        if (FAILED(ok)) ui([name] { note_say({L"", 0xE783, fmt(T(L"%s does not take this file", L"%s ما بيفتح هالملف"), name.c_str()), T(L"Programs of the Store say themselves what they open", L"برامج المتجر هي اللي بتحدد شو بتفتح"), {0, 0, 0, 0}, true}, 4000); });
+    });
+    return true;
+}
+bool selftest_open_with() {
+    App dir{L"Pictures", L"C:\\Pictures", L"", L"dir:c:\\pictures", L"pictures"}, exe{L"Paint", L"C:\\a b\\paint.exe", L"", L"c:\\a b\\paint.exe", L""}, lnk{L"Song", L"C:\\x\\song.lnk", L"", L"c:\\x\\song.exe", L""}, store{L"Photos", L"Microsoft.Photos_8w!App", L"", L"microsoft.photos_8w!app", L""}, page{L"Page", L"https://a.b", L"", L"https://a.b", L""};
+    const vector<wstring> f{L"C:\\a b.png", L"C:\\c.png"};
+    return quoted(f) == L"\"C:\\a b.png\" \"C:\\c.png\"" && !open_with(dir, f, false) && open_with(exe, f, false) && exe_for(lnk) == lnk.key && open_with(store, f, false) && !open_with(page, f, false) && !open_with(exe, {}, false);
+}
 struct DockBasket : IDropTarget {
     LONG n = 1;
     Surface* dock;
-    bool fits = false;
+    bool fits = false;        // nothing but folders: they can stay in the dock
+    vector<wstring> got;      // files
+    wstring over;             // the program they are held over
+    ULONGLONG since = 0;
+    bool came = false, takes = false;
     explicit DockBasket(Surface* d) : dock(d) {}
     STDMETHODIMP QueryInterface(REFIID i, void** o) override {
         if (i != IID_IUnknown && i != IID_IDropTarget) return *o = nullptr, E_NOINTERFACE;
@@ -23,35 +64,56 @@ struct DockBasket : IDropTarget {
     }
     STDMETHODIMP_(ULONG) AddRef() override { return ++n; }
     STDMETHODIMP_(ULONG) Release() override { ULONG r = --n; if (!r) delete this; return r; }
-    static vector<wstring> dirs(IDataObject* d) { // only if there is nothing but folders
+    static vector<wstring> names(IDataObject* d) {
         vector<wstring> o;
         FORMATETC f{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
         STGMEDIUM m{};
         if (!d || FAILED(d->GetData(&f, &m))) return o;
         auto h = (HDROP)m.hGlobal;
         UINT c = DragQueryFileW(h, 0xffffffff, nullptr, 0);
-        for (UINT i = 0; i < c && c <= 8; ++i) {
+        for (UINT i = 0; i < c && c <= 64; ++i) {
             wstring s(DragQueryFileW(h, i, nullptr, 0) + 1, 0);
-            DragQueryFileW(h, i, s.data(), (UINT)s.size()), s.pop_back();
-            if (!PathIsDirectoryW(s.c_str())) { o.clear(); break; }
-            o.push_back(s);
+            DragQueryFileW(h, i, s.data(), (UINT)s.size()), s.pop_back(), o.push_back(s);
         }
         ReleaseStgMedium(&m);
         return o;
     }
-    // Only a link is offered: nothing is moved or copied, and the program it comes from must not think so.
-    DWORD how(DWORD may) const { return !fits ? DROPEFFECT_NONE : may & DROPEFFECT_LINK ? DROPEFFECT_LINK : may & DROPEFFECT_COPY ? DROPEFFECT_COPY : DROPEFFECT_NONE; }
-    STDMETHODIMP DragEnter(IDataObject* d, DWORD, POINTL p, DWORD* e) override {
-        fits = cfg.b("dock.folders", true) && !dirs(d).empty();
-        if (fits) tip_show(T(L"Keep this folder in the dock", L"خلّي هالمجلد بالدوك"), {p.x - 10, dock->py + dock->ph - (int)((cfg.f("dock.size", 44) + 30) * dock->s), p.x + 10, dock->py + dock->ph}, true);
-        return *e = how(*e), S_OK;
+    // A link is offered first: nothing is moved or copied, and the program it comes from must not think so.
+    DWORD how(DWORD may) const { return !(takes || fits) ? DROPEFFECT_NONE : may & DROPEFFECT_LINK ? DROPEFFECT_LINK : may & DROPEFFECT_COPY ? DROPEFFECT_COPY : DROPEFFECT_NONE; }
+    void look(POINT p) { // what it is held over now
+        App a;
+        vector<HWND> win;
+        RECT at{};
+        bool any = dock_under(dock, p, a, win, at);
+        dock_held(dock, &p), takes = any && !fits && cfg.b("dock.drop", true) && open_with(a, got, false);
+        wstring k = any ? a.key : L"";
+        if (k != over) {
+            over = k, since = GetTickCount64(), came = false;
+            if (takes) tip_show(fmt(T(L"Open with %s", L"افتحه بـ %s"), a.name.c_str()), at, true);
+            else if (fits) tip_show(T(L"Keep this folder in the dock", L"خلّي هالمجلد بالدوك"), {p.x - 10, dock->py + dock->ph - (int)((cfg.f("dock.size", 44) + 30) * dock->s), p.x + 10, dock->py + dock->ph}, true);
+            else tip_hide();
+        } else if (!came && !win.empty() && GetTickCount64() - since > 800 && cfg.b("dock.drop", true)) { // held still: its window comes, so that it can be dropped right into it
+            came = true;
+            if (std::find(win.begin(), win.end(), fg) == win.end() && !only_said(fmt(L"raise %lld", (long long)win[0]))) activate(win[0]);
+        }
     }
-    STDMETHODIMP DragOver(DWORD, POINTL, DWORD* e) override { return *e = how(*e), S_OK; }
-    STDMETHODIMP DragLeave() override { return tip_hide(), S_OK; }
-    STDMETHODIMP Drop(IDataObject* d, DWORD, POINTL, DWORD* e) override {
-        *e = how(*e), tip_hide();
-        if (*e != DROPEFFECT_NONE) for (auto& s : dirs(d)) dockdir_pin(s);
-        return S_OK;
+    void over_() { over.clear(), got.clear(), fits = takes = false, tip_hide(), dock_held(dock, nullptr); }
+    STDMETHODIMP DragEnter(IDataObject* d, DWORD, POINTL p, DWORD* e) override {
+        got = names(d), over = L"?";
+        fits = cfg.b("dock.folders", true) && !got.empty() && got.size() <= 8 && std::all_of(got.begin(), got.end(), [](auto& s) { return PathIsDirectoryW(s.c_str()); });
+        return look({p.x, p.y}), *e = how(*e), S_OK;
+    }
+    STDMETHODIMP DragOver(DWORD, POINTL p, DWORD* e) override { return look({p.x, p.y}), *e = how(*e), S_OK; }
+    STDMETHODIMP DragLeave() override { return over_(), S_OK; }
+    STDMETHODIMP Drop(IDataObject* d, DWORD, POINTL p, DWORD* e) override {
+        got = names(d), look({p.x, p.y}), *e = how(*e);
+        App a;
+        vector<HWND> win;
+        RECT at{};
+        if (*e == DROPEFFECT_NONE) {}
+        else if (fits) for (auto& s : got) dockdir_pin(s);
+        else if (dock_under(dock, {p.x, p.y}, a, win, at)) open_with(a, got, true);
+        return over_(), S_OK;
     }
 };
 void dockdir_take(Surface* s) {

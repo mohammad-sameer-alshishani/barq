@@ -193,7 +193,7 @@ struct Net {
     Net(HINTERNET x) : h(x) {}
     ~Net() { if (h) WinHttpCloseHandle(h); }
 };
-string http_get(const wstring& url) {
+string http_get(const wstring& url, bool zip) {
     URL_COMPONENTS u{sizeof u};
     wchar_t hostn[256], path[2048];
     u.lpszHostName = hostn, u.dwHostNameLength = 256, u.lpszUrlPath = path, u.dwUrlPathLength = 2048;
@@ -201,6 +201,7 @@ string http_get(const wstring& url) {
     Net s(WinHttpOpen(L"Barq", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0));
     if (!s.h) return {};
     WinHttpSetTimeouts(s.h, 5000, 5000, 8000, 8000);
+    if (DWORD all = WINHTTP_DECOMPRESSION_FLAG_ALL; zip) WinHttpSetOption(s.h, WINHTTP_OPTION_DECOMPRESSION, &all, sizeof all);
     Net c(WinHttpConnect(s.h, hostn, u.nPort, 0));
     if (!c.h) return {};
     Net r(WinHttpOpenRequest(c.h, L"GET", path, nullptr, nullptr, nullptr, WINHTTP_FLAG_SECURE));

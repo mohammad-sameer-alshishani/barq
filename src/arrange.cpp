@@ -14,6 +14,8 @@ template <class T, class K> static vector<T> placed(vector<T> v, const T& one, c
 static wstring self(const wstring& s) { return s; }
 static wstring app_of(const App& a) { return a.key; }
 
+static bool pinned_in(const vector<App>& v, const App& a) { return std::any_of(v.begin(), v.end(), [&](auto& x) { return x.key == a.key; }); }
+
 // ---------------------------------------------------------------- one step back
 struct Snap {
     vector<wstring> l, r;
@@ -21,7 +23,7 @@ struct Snap {
     vector<App> pins;
     bool start, bin;
     bool operator==(const Snap& o) const {
-        return l == o.l && r == o.r && cards == o.cards && start == o.start && bin == o.bin && std::equal(pins.begin(), pins.end(), o.pins.begin(), o.pins.end(), [](auto& a, auto& b) { return a.key == b.key; });
+        return l == o.l && r == o.r && cards == o.cards && start == o.start && bin == o.bin && std::equal(pins.begin(), pins.end(), o.pins.begin(), o.pins.end(), [](auto& a, auto& b) { return a.key == b.key && a.on == b.on; });
     }
 };
 static vector<Snap> steps;
@@ -32,7 +34,7 @@ static void bar_put(const vector<wstring>& l, const vector<wstring>& r) {
     if (r != cfg.list("bar.right", bar_right)) cfg.setlist("bar.right", r);
 }
 static void pins_put(const vector<App>& v) {
-    if (std::equal(v.begin(), v.end(), pins.begin(), pins.end(), [](auto& a, auto& b) { return a.key == b.key; })) return;
+    if (std::equal(v.begin(), v.end(), pins.begin(), pins.end(), [](auto& a, auto& b) { return a.key == b.key && a.on == b.on; })) return;
     pins = v, shell_update(true);
 }
 void arrange_step() { // before something changes
@@ -86,8 +88,13 @@ static void carry_move(POINT p) {
         carry.in = z >= 0;
         bar_put(placed(base.l, carry.id, before, z == 0, self), placed(base.r, carry.id, before, z == 1, self));
     } else if (carry.kind == 2) {
-        carry.in = dock_spot(p, before);
-        pins_put(carry.in ? placed(base.pins, carry.app, before, true, app_of) : arranging ? placed(base.pins, carry.app, L"", false, app_of) : base.pins);
+        HMONITOR m = nullptr;
+        carry.in = dock_spot(p, before, &m);
+        App a = carry.app;
+        for (auto& x : base.pins) if (x.key == a.key) a.on = x.on;
+        if (carry.in && !pin_here(a, m)) a.on = mon_name(m);                                     // from one dock to another
+        else if (carry.in && carry.fresh && cfg.b("dock.each", false) && !pinned_in(base.pins, a)) a.on = mon_name(m);
+        pins_put(carry.in ? placed(base.pins, a, before, true, app_of) : arranging ? placed(base.pins, carry.app, L"", false, app_of) : base.pins);
     } else carry.in = !over_window(p);
     if (ghost) ghost->follow(p), ghost->touch();
     shell_arrange();

@@ -157,7 +157,7 @@ static const Kind own_acts[] = {
     {L"barq:monitor", L"Game monitor", L"مراقب الألعاب", 0xE7FC}, {L"barq:calm", L"Calm screen", L"شاشة الهدوء", 0xE7F8}, {L"barq:pclock", L"Lock the PC", L"قفل الجهاز", 0xE72E}, {L"barq:sleep", L"Sleep", L"سكون", 0xE708},
 };
 static wchar_t page_icon(const wstring& u) {
-    static const std::pair<const wchar_t*, wchar_t> l[] = {{L"barq:tasks", 0xE9D9}, {L"barq:usage", 0xE9D2}, {L"barq:mic", 0xE720}, {L"barq:back", 0xE7A7}, {L"barq:reminders", 0xEA8F}, {L"barq:adhkar", 0xE734}, {L"barq:draw", 0xEDC6}, {L"barq:gif", 0xE8B2},
+    static const std::pair<const wchar_t*, wchar_t> l[] = {{L"barq:tasks", 0xE9D9}, {L"barq:month", 0xE9D2}, {L"barq:slow", 0xE7E8}, {L"barq:matches", 0xE805}, {L"barq:long", 0xE722}, {L"barq:tapes", 0xE7C8}, {L"barq:record", 0xE7C8}, {L"barq:usage", 0xE9D2}, {L"barq:mic", 0xE720}, {L"barq:back", 0xE7A7}, {L"barq:reminders", 0xEA8F}, {L"barq:adhkar", 0xE734}, {L"barq:draw", 0xEDC6}, {L"barq:gif", 0xE8B2},
         {L"barq:pictures", 0xEB9F}, {L"barq:rename", 0xE8AC}, {L"barq:twins", 0xE8C8}, {L"barq:side", 0xE7F4}, {L"barq:tidy", 0xE896}, {L"barq:disk", 0xEDA2}, {L"barq:health", 0xE95E}, {L"barq:games", 0xE7FC}, {L"barq:ping", 0xEC05}, {L"barq:uses", 0xE722}, {L"barq:helper", 0xE945}, {L"barq:lock", 0xE72E}, {L"barq:listen", 0xE720}, {L"barq:board", 0xE70F}, {L"barq:find", 0xE721}, {L"barq:mycards", 0xF246}, {L"barq:float", 0xE840}, {L"barq:readqr", 0xED14}, {L"barq:sessions", 0xE916}, {L"barq:backup", 0xE777}, {L"barq:workshop", 0xE790}, {L"barq:groups", 0xE737}, {L"barq:updates", 0xE895}, {L"barq:line", 0xE8FD}, {L"barq:pip", 0xE8A7}, {L"barq:nest", 0xE80F}};
     for (auto& [k, i] : l) if (u == k) return i;
     return 0xE945;
@@ -171,6 +171,7 @@ static const vector<Act>& acts() { // asked for by every row that is painted, so
     auto add = [&](const wstring& u, const wstring& n, wchar_t i) { v.push_back({{n, u, L"", u, lower(n)}, i}); };
     for (auto& k : own_acts) add(k.id, T(k.en, k.arb), k.icon);
     for (auto& k : barq_pages()) add(k.id, T(k.en, k.arb), page_icon(k.id));
+    for (auto& n : tapes_names()) add(L"barq:tape:" + n, wstring(T(L"Do again: ", L"عيد: ")) + n, 0xE7C8);
     for (auto& m : modes_list()) add(L"barq:mode:" + m.id, wstring(T(L"Mode: ", L"وضع: ")) + m.name, m.icon);
     return v;
 }

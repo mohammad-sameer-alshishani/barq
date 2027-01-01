@@ -179,6 +179,8 @@ void pins_load() {
             if (a.key.empty()) a.key = app_key(a.target, a.args);
             pins.push_back(a);
         }
+        for (auto& w : cfg.list("dock.where", L"", L'|')) // kept apart, so that an older Barq still reads the list itself
+            if (size_t at = w.find(L'>'); at != wstring::npos) for (auto& p : pins) if (p.key == w.substr(0, at)) p.on = w.substr(at + 1);
         return;
     }
     // The first start: what was pinned to the taskbar comes along, in the same order.
@@ -250,14 +252,16 @@ void pins_load() {
     }
 }
 void pins_save() {
-    vector<wstring> v;
+    vector<wstring> v, where;
     for (auto& p : pins) {
+        if (!p.on.empty()) where.push_back(p.key + L">" + p.on);
         wstring n = p.name;
         for (auto& c : n) if (c == L'>' || c == L'|') c = L' ';
         v.push_back(n + L">" + p.target + (p.args.empty() ? L"" : L">" + p.args) + L">#" + p.key);
     }
     cfg.setlist("dock.pins", v, L'|');
     if (v.empty()) cfg.set("dock.pins", wstring(L"|"));
+    if (wstring o = [&] { wstring s; for (auto& w : where) s += (s.empty() ? L"" : L"|") + w; return s; }(); o != cfg.s("dock.where")) cfg.keep("dock.where", o);
 }
 bool pinned(const wstring& key) {
     return std::any_of(pins.begin(), pins.end(), [&](auto& p) { return p.key == key; });
@@ -265,6 +269,31 @@ bool pinned(const wstring& key) {
 void pin(const App& a, bool on) {
     std::erase_if(pins, [&](auto& p) { return p.key == a.key; });
     if (on) pins.push_back(a);
+    pins_save();
+}
+static bool has_screen(const wstring& on, const wstring& m) { auto v = split(on, L','); return std::find(v.begin(), v.end(), m) != v.end(); }
+bool pin_on(const wstring& on, const wstring& me, bool main, const vector<wstring>& there) { // where none of its screens is connected, the main one shows it
+    if (on.empty() || has_screen(on, me)) return true;
+    return main && std::none_of(there.begin(), there.end(), [&](auto& t) { return has_screen(on, t); });
+}
+bool pin_here(const App& a, HMONITOR m) {
+    if (a.on.empty()) return true;
+    vector<wstring> v;
+    auto all = screens_all();
+    for (HMONITOR x : all) v.push_back(mon_name(x));
+    return pin_on(a.on, mon_name(m), all.empty() || all[0] == m, v);
+}
+void pin_only(const App& a, HMONITOR m) {
+    for (auto& p : pins) if (p.key == a.key) p.on = m ? mon_name(m) : L"";
+    pins_save();
+}
+void pin_off(const App& a, HMONITOR m) {
+    auto i = std::find_if(pins.begin(), pins.end(), [&](auto& p) { return p.key == a.key; });
+    if (i == pins.end()) return;
+    wstring left;
+    if (!i->on.empty() || cfg.b("dock.each", false)) for (HMONITOR x : screens_all()) if (x != m && pin_here(*i, x)) left += (left.empty() ? L"" : L",") + mon_name(x);
+    if (left.empty()) pins.erase(i);
+    else i->on = left;
     pins_save();
 }
 void launch(const App& a, bool admin) {

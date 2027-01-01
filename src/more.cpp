@@ -40,19 +40,19 @@ wstring who_icon(const wstring& who) {
 void more_init() {
     if (demo) return;
     lock_init(), uses_sync(), plain_sync(), ways_init(), also_init(), five_init();
-    across_sync(false), spaces_sync(), newcomers_sync(), near_init(), joy_init(), trio_init(), desk_init(), craft_init(), ten_init(), eleven_init();
+    across_sync(false), spaces_sync(), newcomers_sync(), near_init(), joy_init(), trio_init(), desk_init(), craft_init(), ten_init(), eleven_init(), thirteen_init();
 }
 void more_tick(bool locked) {
     if (demo) return;
     lock_tick(locked), across_tick(locked), ping_tick(), also_tick(locked), near_tick(locked), five_tick(locked), trio_tick(locked); // also while the PC is locked: they stop by themselves then
-    waves_hold = locked, joy_tick(locked), desk_tick(locked), craft_tick(locked), ten_tick(locked), eleven_tick(locked);
+    waves_hold = locked, joy_tick(locked), desk_tick(locked), craft_tick(locked), ten_tick(locked), eleven_tick(locked), thirteen_tick(locked);
     if (locked) return;
     ways_tick();
     uses_tick(), help_tick(), newcomers_tick(locked), heavy_tick(locked);
 }
 void more_changed(const string& k) {
     auto is = [&](const char* p) { return k.empty() || k.rfind(p, 0) == 0; };
-    also_changed(k), near_changed(k), joy_changed(k), five_changed(k), trio_changed(k), desk_changed(k), craft_changed(k), ten_changed(k), eleven_changed(k);
+    also_changed(k), near_changed(k), joy_changed(k), five_changed(k), trio_changed(k), desk_changed(k), craft_changed(k), ten_changed(k), eleven_changed(k), thirteen_changed(k);
     if (is("lock.")) lock_windows();
     if (is("uses.")) uses_sync();
     if (is("plain.")) plain_sync();
@@ -64,8 +64,8 @@ void more_changed(const string& k) {
 }
 void more_windows() { lock_windows(), craft_windows(), ten_windows(), eleven_windows(), twelve_windows(); }
 void more_screens() { SetTimer(host, 230, 900, [](HWND h, UINT, UINT_PTR i, DWORD) { KillTimer(h, i), across_screens(), side_sync(); }); }
-void more_key(int n) { if (n == 220) plain_key(); if (n >= 440) return eleven_key(n); if (n >= 420) return ten_key(n); if (n >= 400) return craft_key(n); if (n >= 340) return five_key(n); if (n >= 240) ways_key(n); }
-void more_end() { ways_end(), across_end(), spaces_end(), newcomers_end(), lock_end(), ping_end(), help_end(), plain_end(), also_end(), near_end(), joy_end(), five_end(), trio_end(), desk_end(), craft_end(), ten_end(), eleven_end(); }
+void more_key(int n) { if (n == 220) plain_key(); if (n >= 460) return thirteen_key(n); if (n >= 440) return eleven_key(n); if (n >= 420) return ten_key(n); if (n >= 400) return craft_key(n); if (n >= 340) return five_key(n); if (n >= 240) ways_key(n); }
+void more_end() { ways_end(), across_end(), spaces_end(), newcomers_end(), lock_end(), ping_end(), help_end(), plain_end(), also_end(), near_end(), joy_end(), five_end(), trio_end(), desk_end(), craft_end(), ten_end(), eleven_end(), thirteen_end(); }
 bool more_go(const wstring& w) {
     if (w == L"games") games_open();
     else if (w == L"ping") ping_open();
@@ -75,7 +75,7 @@ bool more_go(const wstring& w) {
     else if (w == L"lock") lock_all();
     else if (w == L"screens") across_open();
     else if (w == L"check" || w.rfind(L"check:", 0) == 0) check_open(w.substr(std::min<size_t>(6, w.size())));
-    else return also_go(w) || near_go(w) || joy_go(w) || five_go(w) || trio_go(w) || desk_go(w) || craft_go(w) || ten_go(w) || eleven_go(w) || game_go(w);
+    else return also_go(w) || near_go(w) || joy_go(w) || five_go(w) || trio_go(w) || desk_go(w) || craft_go(w) || ten_go(w) || eleven_go(w) || thirteen_go(w) || game_go(w);
     return true;
 }
 #ifndef BARQ_PROF
@@ -92,6 +92,7 @@ bool more_test(WPARAM w, LPARAM l) { // 220 and up
     if (w >= 420 && w < 440) return ten_test((int)w, (int)l);
     if (w >= 440 && w < 460) return eleven_test((int)w, (int)l);
     if (w >= 460 && w < 480) return twelve_test((int)w, (int)l);
+    if (w >= 480 && w < 500) return thirteen_test((int)w, (int)l);
     if (w == 250) return test_keys((int)l), true;
     if (w == 251) return test_waves((int)l), true;
     if (w == 252) return test_tones((int)l), true;
