@@ -177,7 +177,7 @@ static void paint_(Surface& u, Rc r, const Report& w, bool live) { // live: with
     { // habits
         float ww = quran ? hw : r.w;
         Rc c = card(u, {r.x, y, ww, 196}, L"\U0001F331", T(L"Habits", L"عادات"));
-        if (w.habits.empty()) kind_(u, c, T(L"You have not written down any habit yet. One small one is a good beginning", L"لسا ما كتبت ولا عادة. وحدة صغيرة بداية حلوة"), id("wk5"), btn(T(L"Add one", L"أضف وحدة")), [] { settings_open(L"cards"); });
+        if (w.habits.empty()) kind_(u, c, T(L"You have not written down any habit yet. One small one is a good beginning", L"لسا ما كتبت ولا عادة. وحدة صغيرة بداية حلوة"), id("wk5"), btn(T(L"Add one", L"أضف وحدة")), [] { settings_open(L"day"); });
         else {
             int all = 0, was = 0;
             float tx = u.tw(T(L"Habits", L"عادات"), 14, 650);
@@ -201,7 +201,7 @@ static void paint_(Surface& u, Rc r, const Report& w, bool live) { // live: with
         Rc c = card(u, {r.x + hw + 10, y, hw, 196}, L"\U0001F4D6", T(L"Daily portion of the Quran", L"وِرد القرآن"));
         if (w.quran.sum() <= 0) {
             if (!kept && !w.quran.any) kind_(u, c, T(L"Barq knows your page, but does not keep yet what you read on each day", L"برق بيعرف وين وصلت، بس لسا ما بيحفظ شو قرأت كل يوم"), id("wk6"), btn(T(L"Keep it from now on", L"احفظه من هسا")), keep);
-            else kind_(u, c, T(L"Every day is a new beginning", L"كل يوم بداية جديدة"), id("wk7"), btn(T(L"To the daily portion", L"للوِرد")), [] { settings_open(L"pray"); });
+            else kind_(u, c, T(L"Every day is a new beginning", L"كل يوم بداية جديدة"), id("wk7"), btn(T(L"To the daily portion", L"للوِرد")), [] { settings_open(L"days"); });
         } else {
             u.text(pages_(w.quran.sum()), {c.x, c.y - 2, c.w, 34}, 25, th.text, LEFT, 700), delta(u, {c.x, c.y + 32, c.w, 20}, w.quran.sum(), w.quran.before, 1, pages_);
             bars(u, {c.x, c.y + 60, c.w, c.h - 56}, w, w.quran, 3, [](double n) { return fmt(L"%.0f", n); });

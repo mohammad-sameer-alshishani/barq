@@ -79,7 +79,7 @@ static void CALLBACK step(HWND h, UINT, UINT_PTR t, DWORD) {
         Job& j = jobs[i];
         if (now < j.at) { ++i; continue; }
         const Win* w = win_of(j.h);
-        bool may = w && IsWindow(j.h) && !IsIconic(j.h) && !full_screen(w->mon) && !seen_waits(w->key) && (j.n || !other(*w, j.to));
+        bool may = w && IsWindow(j.h) && !IsIconic(j.h) && !full_screen(w->mon) && !seen_waits(w->key) && !toss_waits(w->key) && (j.n || !other(*w, j.to));
         if (may && !there(*w, j.to)) may = put(*w, j.to);
         if (may && !j.n++) { j.at = now + 900, ++i; continue; } // many put themselves where they stood the last time, right after they have opened
         jobs.erase(jobs.begin() + i);
@@ -106,6 +106,7 @@ static wstring where(const wstring& mon) {
     if (r.left >= a.right - 8) return T(L"right screen", L"الشاشة اليمين");
     return r.top < a.top ? T(L"upper screen", L"الشاشة اللي فوق") : T(L"lower screen", L"الشاشة اللي تحت");
 }
+wstring screen_say(HMONITOR m) { return where(mon_name(m)); }
 void nest_set(HWND f) {
     const Win* w = win_of(f);
     auto say = [&](wchar_t g, const wstring& t, const wstring& sub, int ms) { note_say({L"", g, t, sub, {0, 0, 0, 0}, true}, ms); };

@@ -340,7 +340,7 @@ void layout_menu(POINT p) {
     v.push_back({1, T(L"Save the windows as they are now", L"احفظ النوافذ زي ما هي هسا")}), v.push_back({2, T(L"Change the list", L"تعديل القائمة")});
     int c = popup(host, p, v);
     if (c == 1) layout_keep(L"");
-    else if (c == 2) settings_open(L"tools");
+    else if (c == 2) settings_open(L"wins");
     else if (c >= 10) layout_apply(c - 10);
 }
 

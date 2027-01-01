@@ -30,7 +30,7 @@ void thirteen_changed(const string& k) {
     if (is("live.at.")) sky_say();
 }
 void thirteen_key(int n) { if (n == HK_TALL) tall_open(); if (n == HK_TAPE) tapes_record(); }
-void thirteen_end() { limit_end(), tall_end(), tapes_end(), match_end(); UnregisterHotKey(host, HK_TALL), UnregisterHotKey(host, HK_TAPE); }
+void thirteen_end() { limit_end(), tall_end(), tapes_end(), match_end(), toss_end(); UnregisterHotKey(host, HK_TALL), UnregisterHotKey(host, HK_TAPE); }
 bool thirteen_go(const wstring& w) {
     if (w == L"month") story_open();
     else if (w == L"slow") boots_open();
@@ -54,13 +54,14 @@ void tall_rows(Surface& u, Rows& s) {
 bool thirteen_test(int, int) { return false; }
 #else
 bool thirteen_test(int n, int l) { // 480 to 499
-    extern void test_limit(int), test_story(int), test_boots(int), test_match(int), test_tall(int), test_tapes(int);
+    extern void test_limit(int), test_story(int), test_boots(int), test_match(int), test_tall(int), test_tapes(int), test_toss(int);
     if (n == 480) test_limit(l);
     else if (n == 481) test_story(l);
     else if (n == 482) test_boots(l);
     else if (n == 483) test_match(l);
     else if (n == 484) test_tall(l);
     else if (n == 485) test_tapes(l);
+    else if (n == 486) test_toss(l);
     else return false;
     return true;
 }

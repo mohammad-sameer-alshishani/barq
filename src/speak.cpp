@@ -188,7 +188,7 @@ static void start_(bool held) {
 }
 void speak_start(bool held) { // from the keys, or a click on the microphone; nothing else calls it
     if (talk) return held ? void() : speak_stop(false);
-    if (!on()) return tell(0xE720, T(L"Voice commands are switched off", L"أوامر الصوت مطفية"), T(L"Settings, Panels and weather", L"بالإعدادات، اللوحات والطقس"));
+    if (!on()) return tell(0xE720, T(L"Voice commands are switched off", L"أوامر الصوت مطفية"), T(L"Settings, Start, keys and weather", L"بالإعدادات، ستارت والأزرار والطقس"));
     if (voice_on()) return;
     if (!english()) return tell(0xE720, T(L"Windows has no speech recognition here", L"ويندوز ما عنده تعرّف على الكلام هون"), T(L"It would need English of the USA", L"بدها إنجليزي أمريكي"));
     if (mic_muted()) return tell(0xF781, T(L"Your microphone is muted", L"المايك مكتوم"), T(L"Unmute it first, then speak", L"افتحه أول، وبعدها احكي"));

@@ -30,7 +30,7 @@ static void turn_to(const wstring& id) {
 #else
     set_output(id);
 #endif
-    note_say({L"", 0xE7F6, T(L"The sound goes here now", L"الصوت صار هون"), name_of(id), {0, 0, 0, 0}, false, [] { settings_open(L"tools"); }}, 3000);
+    note_say({L"", 0xE7F6, T(L"The sound goes here now", L"الصوت صار هون"), name_of(id), {0, 0, 0, 0}, false, [] { settings_open(L"devices"); }}, 3000);
 }
 void outs_event(const wstring& dev, bool here) {
     if (here) rules_device(name_of(dev));

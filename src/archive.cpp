@@ -14,7 +14,7 @@ static const Group groups[GROUPS] = {
     {L"Look, bar, dock and island", L"الشكل والبار والدوك والجزيرة", L"", L"", 0xE790,
      "look.accent w;look.auto b;look.autowin b;look.blur n .1 1;look.glass n 0 1;look.motion b;look.radius n 0 1;look.shadow b;look.song b;look.style w;look.time b;theme.is w;"
      "bar.disk w;bar.h n 26 48;bar.join b;bar.left w;bar.right w;bar.on b;bar.screens w;bar.shape w;bar.titles b;"
-     "dock.bin b;dock.folders b;dock.here b;dock.mag n 0 1;dock.mode w;dock.on b;dock.peek b;dock.screens w;dock.size n 28 72;dock.start b;dock.dirlist b;dock.dirnew b;dock.drop b;dock.each b;"
+     "dock.bin b;dock.folders b;dock.here b;dock.mag n 0 1;dock.mode w;dock.on b;dock.peek b;dock.screens w;dock.size n 28 72;dock.start b;dock.dirlist b;dock.dirnew b;dock.drop b;toss.on b;dock.each b;"
      "island.apps b;island.bounce b;island.copy b;island.date b;island.hijri b;island.hover b;island.lang b;island.look w;island.on b;island.scroll b;island.timer b;island.track b;island.volume b;"
      "clock.bare b;clock.font w;clock.home b;clock.sec b;general.clock w;general.lang w;general.sunday b;quick.apps b"},
     {L"Desktop: cards, wallpapers, characters", L"سطح المكتب: الكروت والخلفيات والشخصيات", L"", L"", 0xE8B9,

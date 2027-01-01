@@ -207,7 +207,7 @@ static void act_barq(const wstring& w) {
     if (is(L"dim")) return cfg.set("dim.on", !cfg.b("dim.on", false));
     if (is(L"monitor")) return cfg.set("overlay.on", !cfg.b("overlay.on", false));
     if (is(L"focus")) return timer_.on && timer_.focus ? timer_start(0, false) : focus_start();
-    if (is(L"layout")) return layouts.empty() ? settings_open(L"tools") : layout_apply(0);
+    if (is(L"layout")) return layouts.empty() ? settings_open(L"wins") : layout_apply(0);
     for (auto* p : {L"desktop", L"hide", L"play", L"next", L"prev", L"mute", L"dark", L"pclock", L"sleep"}) if (is(p) && only_said(w)) return; // these reach beyond Barq
     if (is(L"desktop")) { // not with Win+D: the keys of the shortcut are still down
         ComPtr<IShellDispatch4> d;

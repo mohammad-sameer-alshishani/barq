@@ -390,6 +390,15 @@ struct Start : Panel {
         scroll = std::clamp(scroll, std::max(0.f, row_y(sel) + 46 - (H() - 2 * SH - 130)), sel ? row_y(sel) : 0.f); // what is chosen can be seen
         return true;
     }
+    P2 grab;
+    bool pull(const Ev& e, const App& a, const wstring& pic = L"") { // out of Start: onto a screen it opens there, onto the dock it stays there
+        if (e.kind == DOWN) return grab = {e.x, e.y}, true;
+        if (e.kind != DRAG) return false;
+        bool window = a.target.rfind(L"window:", 0) == 0;
+        if (!toss_on() || demo || std::hypot(e.x - grab.x, e.y - grab.y) < 9 || (!window && (a.target.empty() || a.target == L"control" || a.target.rfind(L"barq:", 0) == 0 || a.target.rfind(L"copy:", 0) == 0))) return true;
+        carry_begin({a.key == L"file" || a.key == L"web" || window || a.key.empty() ? 4 : 2, false, true, a.key, a.name, a, 0, this, false, pic}, e.screen);
+        return true;
+    }
     void tile(const App& a, Rc c, uint64_t k, bool guess = false) {
         float o = hov(k), z = 40 + 3 * o;
         fill(c.in(3), 13 * th.radius, fade(th.fill2, o));
@@ -398,6 +407,7 @@ struct Start : Panel {
         else fill(i, 11, th.fill), text(a.name.substr(0, 1), i, 17, th.dim, CENTER, 600);
         text(a.name, {c.x + 6, c.y + 57, c.w - 12, 20}, 11.5f, mix(th.dim, th.text, .5f + o / 2), CENTER);
         hit(k, c, [this, a, guess](const Ev& e) {
+            if (pull(e, a)) return;
             if (e.kind == CLICK) return go(a);
             const App& p = a;
             bool on = pinned(p.key);
@@ -409,7 +419,7 @@ struct Start : Panel {
             if (r == 2) go(a, true);
             if (r == 3) pin(p, !on), shell_update(true);
             if (r == 4) run(L"ms-settings:appsfeatures"), panels_close();
-        }, CLICK | RCLICK, a.name.size() > 14 ? a.name : L"");
+        }, CLICK | RCLICK | DOWN | DRAG, a.name.size() > 14 ? a.name : L"");
     }
     void paint() override {
         Rc r = Rc{0, 0, W(), H()}.in(SH);
@@ -439,13 +449,14 @@ struct Start : Panel {
                 text(ltr(x.a.name), {c.x + 60, c.y, c.w - sw - 90 - end, c.h - 1}, x.sc == 1000 ? 18.f : 14.f, th.text, LEFT, i == sel ? 600 : 400);
                 text(x.sub, {c.r() - sw - 16 - end, c.y, sw + 2, c.h}, 12, ask ? rgb(th.light ? 0xc93636 : 0xff7b7b) : th.dim, RIGHT, ask ? 650 : 400);
                 if (x.file) {
-                    hit(k, c, [this, p = x.a.target](const Ev& e) {
+                    hit(k, c, [this, p = x.a.target, a = x.a](const Ev& e) {
+                        if (pull(e, a)) return;
                         int r = e.kind == CLICK ? 1 : popup(h, e.screen, {{1, T(L"Open", L"فتح")}, {2, T(L"Show in its folder", L"ورجيني إياه بمجلده")}, {3, T(L"Copy its path", L"نسخ المسار")}});
                         if (r == 1 || r == 2) open_file(p, r == 2);
                         if (r == 3) clip_use(p, false), panels_close();
-                    }, CLICK | RCLICK, x.a.target);
+                    }, CLICK | RCLICK | DOWN | DRAG, x.a.target);
                     iconbtn(k ^ 9, {c.r() - 44, c.y + 7, 32, 32}, 0xE838, [this, p = x.a.target] { open_file(p, true); }, T(L"Show in its folder", L"ورجيني إياه بمجلده"), 14);
-                } else hit(k, c, [this, a = x.a](const Ev&) { go(a); });
+                } else hit(k, c, [this, a = x.a, pic = x.pic](const Ev& e) { if (!pull(e, a, pic)) go(a); }, CLICK | DOWN | DRAG);
                 y += 46;
             }
         } else {

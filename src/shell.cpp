@@ -145,7 +145,7 @@ struct Bar : Surface {
         else if (k == L"media" || k == L"weather" || k == L"clock" || k == L"pray") panel_open(L"home", e.rect, m);
         else if (k == L"bat") run(L"ms-settings:bluetooth");
         else if (k == L"cpu" || k == L"ram" || k == L"gpu" || k == L"net") tasks_open();
-        else if (k == L"disk") settings_open(L"clean");
+        else if (k == L"disk") settings_open(L"files");
         else if (k == L"uses") uses_open();
         else if (k == L"ping") ping_open();
         else if (k == L"spaces") send_keys({VK_LWIN, VK_TAB});
@@ -807,7 +807,7 @@ struct Dock : Surface {
                 hit(k, {px_, by - 6, w, low + 6}, [this, i, x](const Ev& e) {
                     if (e.kind == DOWN) { grab = {e.x, e.y}; return; }
                     if (e.kind == DRAG) {
-                        if ((i.pin || arranging) && i.app.key != OWN && std::hypot(e.x - grab.x, e.y - grab.y) > 9) peek_hide(true), carry_begin({2, false, false, i.app.key, i.app.name, i.app, 0, this}, e.screen);
+                        if ((i.pin || arranging || toss_on()) && i.app.key != OWN && std::hypot(e.x - grab.x, e.y - grab.y) > 9) peek_hide(true), carry_begin({i.pin || arranging ? 2 : 4, false, false, i.app.key, i.app.name, i.app, 0, this, true}, e.screen);
                         return;
                     }
                     if (e.kind == RCLICK) menu(i, e.screen);

@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | **Bar** | Window in front, music, network speed, processor, memory, disk, weather, language, sound, background apps. Three shapes, on every screen or only some. |
-| **Dock** | Your programs with magnification, live previews and unread marks. Each screen shows its own windows, or all of them the same. Hides never, always, or only when a window needs the room. Folders can stand in it and open right there. A right click ends a program that hangs. Drop a file onto a program to open it with that one, and give every screen its own programs if you like. |
+| **Dock** | Your programs with magnification, live previews and unread marks. Each screen shows its own windows, or all of them the same. Hides never, always, or only when a window needs the room. Folders can stand in it and open right there. A right click ends a program that hangs. Drop a file onto a program to open it with that one, and give every screen its own programs if you like. Drag a program from the dock, from Start or from its search onto a screen and it opens there; one that is open already moves there. |
 | **Island** | The time in a pill that grows for a song, the volume, a timer, the keyboard language. When several things play, scroll on it to go from one to the next: songs with their buttons, calls and games with their own volume. Reels and short clips do not move it. Drop files onto it and drag them out later, and let it show the notifications of Windows, what is being downloaded, and who uses the camera or the microphone. |
 | **Panels** | Start with search for programs and files, a calculator that knows units (`5 kg`, `30 inch to cm`) and, if you want, currencies (`50 usd`, `20 dinar to euro`) letters to jump to your programs, and your open windows by a word of their title, quick settings, a home panel with player, to-dos and calendar, and a clipboard history. |
 | **By hand** | Take a widget of the bar, a program in the dock or a card with the mouse and drop it where it belongs. Pull new ones in, throw old ones out, with a step back. |
@@ -34,7 +34,7 @@
 | **Quick tools** | A screenshot to draw on: arrows, boxes, pen, text and blurring. Copy text out of anything on the screen, draw on the screen, record a GIF, a QR code from a link, paste without formatting, pick a colour, keep the places of your windows on all screens, a volume for each program, batteries of Bluetooth devices, the microphone muted from anywhere, and the right headphones by themselves. |
 | **Programs** | What has a newer version, found by winget of Microsoft, and only what you choose is updated. A right click in the dock shows the last files of a program. |
 | **Files** | Files that are there twice, found and sent to the Recycle Bin only when you choose them. A look into a file with the space bar, pictures made smaller, many files renamed at once, Downloads tidied (all of it can be undone), what takes up the disk, and how the disks are doing. |
-| **Games** | Those of Steam, Epic, GOG, Ubisoft, EA, Riot and Xbox in one place. Before a game Barq shows what could be closed, and a connection check says whether the trouble is at home or outside. |
+| **Games** | Those of Steam, Epic, GOG, Ubisoft, EA, Riot and Xbox in one place. Before a game Barq shows what could be closed, a game in a borderless window gets the whole screen, and a connection check says whether the trouble is at home or outside. |
 | **By itself** | A glow around the screen when a timer ends, at the call to prayer and for reminders. Care for OLED screens: what stands still all day moves by a dot now and then. Light by day and dark by night, glass in the colours of the hour, and a play mode that calms Barq while you are in a game and tells you afterwards how long it was. If you want it: waves in the island that move with the music, Barq in the colours of the song, soft sounds. After you sign in it offers to open what was open last time, at the same places. |
 | **Tools** | A task manager in the same look that also shows who uses the internet, a PIN in front of programs, a check of a file before you open it (who signed it, where it came from, what Defender says), a note when a program adds itself to startup or keeps eating the PC, cleaner, 17 switches for a quieter Windows, startup programs, and a monitor on top of games. |
 
@@ -85,15 +85,15 @@ Windows may warn about an unknown publisher, because the program is not signed. 
 | `Ctrl+Alt+O` | Monitor over games |
 | `Ctrl+Alt+T` | Copy text from the screen |
 | `Ctrl+Alt+C` | Pick a colour |
-| `Ctrl+Alt+S` | Screenshot to draw on (or `PrtSc`, see Settings, Quick tools) |
+| `Ctrl+Alt+S` | Screenshot to draw on (or `PrtSc`, see Settings, Screenshots) |
 | `Ctrl+Alt+X` | Draw on the screen |
 | `Ctrl+Alt+G` | Record a part of the screen as a GIF, and stop |
 | `Ctrl+Alt+V` | Paste as plain text |
 | `Ctrl+Alt+K` | Turn text round that was typed in the wrong language |
 | `Ctrl+Alt+J` | Copy several things one after another, then every `Ctrl+V` pastes the next one |
 | `Ctrl+Alt+I` | The window in front as a small live picture, and back |
-| Right button held, and a move | Strokes (switch them on in Settings, Panels and weather) |
-| Space on a file | A look into it (switch it on in Settings, Quick tools) |
+| Right button held, and a move | Strokes (switch them on in Settings, Start, keys and weather) |
+| Space on a file | A look into it (switch it on in Settings, Files and disks) |
 | `Ctrl+Alt+Q` | Quick wheel: hold, move, let go |
 | `Ctrl+Alt+W` | Windows back to their saved places |
 | `Ctrl+Alt+P`, `Ctrl+Alt+L` | The window in front stays in front, becomes see-through |
@@ -124,7 +124,7 @@ You should not have to trust a program that replaces your taskbar. So:
 - **A home for a program**: Barq keeps the program, the screen and the place, and moves only its first window, once, after it opens. Games and programs of an administrator are left alone.
 - **Files that are there twice** are read on your PC. Nothing is chosen for you, one of each always stays, and before a file goes to the Recycle Bin it is compared once more, byte by byte. Folders of Windows and of programs are left out.
 - **The screen** is looked at only when you open the screenshot, text, colour, drawing or GIF tool. Windows reads the text itself, without internet. If you switch on the search in screenshots, the text of your screenshots is kept unencrypted in one file in your settings folder; switching it off deletes the file.
-- **Games**: Barq asks Windows which program is in front, and writes the minutes into a file in your settings folder. It never touches the game. One switch turns it off.
+- **Games**: Barq asks Windows which program is in front, and writes the minutes into a file in your settings folder. One switch turns that off. A game in a borderless window that does not stand on the whole screen is moved or enlarged to fill it, which is all Barq ever does to a game, and there is a switch for that too. The last sixty times are written into `fit.txt` in your settings folder, with the name of the program and the sizes.
 - **What was open**: to offer it again after the next sign-in, Barq keeps the names and places of the programs in your settings folder, without the titles of their windows. One switch turns it off and deletes the list.
 - **The task manager** asks Windows what runs only while it is open, and ends a program only after a second click.
 - **The camera** is never opened. **The microphone** only for a voice note, after your click, for 10 minutes at most, or for a voice command, while you hold its key or after a click, for 8 seconds at most. The island is red all the while. There is no word that wakes it, and the sound of a command is neither saved nor sent. The note is a file on your PC and is sent nowhere. Who else uses them, Barq reads from the list Windows itself keeps. The level of the sound, for waves and the wallpaper that moves with it, is a single number; nothing is heard or recorded.
@@ -194,6 +194,8 @@ The idea came from [Windows All-in-One Utility](https://github.com/rafatahmed210
 ![الكروت](docs/cards-ar.png)
 
 - **النوافذ المفتوحة بقائمة ابدأ:** اكتب كلمة من عنوان النافذة وبتروح عليها.
+- **اسحب برنامج على شاشة:** من الدوك أو من ستارت أو من نتيجة البحث، أفلته على أي شاشة وبيفتح فيها. ولو مفتوح أصلاً بينتقل إلها. ومع `Ctrl` بيفتح نافذة جديدة.
+- **ألعاب البوردرلس** بتاخذ كل الشاشة لحالها من أول ما تفتح.
 - **ملف على برنامج بالدوك:** اسحبه فوقه وبيفتح فيه. وكل شاشة بتقدر يكون إلها برامجها.
 - **لقطة شاشة طويلة:** بتنزل الصفحة لحالها وبتطلع صورة وحدة.
 - **سجّل وعيد:** كبساتك وكتابتك بتنعاد باختصار. مشفّرة على جهازك، وما بتشتغل بالألعاب.

@@ -232,11 +232,14 @@ DWORD reg_dw(HKEY root, const wchar_t* key, const wchar_t* name, DWORD def) {
     DWORD v = 0, n = sizeof v;
     return RegGetValueW(root, key, name, RRF_RT_REG_DWORD, nullptr, &v, &n) ? def : v;
 }
-void run(const wstring& file, const wstring& args, const wchar_t* verb) {
+void run(const wstring& file, const wstring& args, const wchar_t* verb, HMONITOR on) {
     wstring v = verb ? verb : L"";
     bg([=] {
         HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-        ShellExecuteW(nullptr, v.empty() ? nullptr : v.c_str(), file.c_str(), args.empty() ? nullptr : args.c_str(), nullptr, SW_SHOWNORMAL);
+        SHELLEXECUTEINFOW e{sizeof e, on ? SEE_MASK_HMONITOR : 0ul};
+        e.lpVerb = v.empty() ? nullptr : v.c_str(), e.lpFile = file.c_str(), e.lpParameters = args.empty() ? nullptr : args.c_str(), e.nShow = SW_SHOWNORMAL, e.hMonitor = on;
+        if (on) ShellExecuteExW(&e);
+        else ShellExecuteW(nullptr, e.lpVerb, e.lpFile, e.lpParameters, nullptr, SW_SHOWNORMAL);
         if (SUCCEEDED(hr)) CoUninitialize();
     });
 }

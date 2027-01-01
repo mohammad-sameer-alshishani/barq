@@ -29,7 +29,7 @@ using std::string;
 using std::vector;
 using std::wstring;
 
-#define BARQ_VERSION L"0.13.0"
+#define BARQ_VERSION L"0.14.0"
 
 // ---------------------------------------------------------------- language
 extern bool ar; // the interface is Arabic
@@ -74,7 +74,7 @@ wstring exe_path();
 wstring size_text(double bytes);
 wstring reg_str(HKEY root, const wchar_t* key, const wchar_t* name);
 DWORD reg_dw(HKEY root, const wchar_t* key, const wchar_t* name, DWORD def);
-void run(const wstring& file, const wstring& args = L"", const wchar_t* verb = nullptr);
+void run(const wstring& file, const wstring& args = L"", const wchar_t* verb = nullptr, HMONITOR on = nullptr); // on: the screen it is asked to open on
 void send_keys(std::initializer_list<WORD> keys); // pressed together
 
 void bg(std::function<void()> f);         // on a thread of its own
@@ -409,7 +409,7 @@ void pin(const App& a, bool on);
 bool pin_here(const App& a, HMONITOR m);   // the dock of this screen shows it
 void pin_off(const App& a, HMONITOR m);    // from this dock, or from all of them where they are all the same
 void pin_only(const App& a, HMONITOR m);   // in this one alone; no screen: in all of them
-void launch(const App& a, bool admin = false);
+void launch(const App& a, bool admin = false, HMONITOR on = nullptr);
 void activate(HWND h);
 wstring window_path(HWND h);
 ID2D1Bitmap* icon(const wstring& target);  // null until it is there
@@ -991,13 +991,22 @@ extern bool plain_key_free;
 
 // ---------------------------------------------------------------- arranging by hand (arrange.cpp)
 struct Carry {                             // what hangs on the mouse
-    int kind = 0;                          // 1 a widget of the bar, 2 a program, 3 a card
+    int kind = 0;                          // 1 a widget of the bar, 2 a program, 3 a card, 4 a program or file that can only go to a screen
     bool in = false, fresh = false;        // over a place for it; it comes from the window of new things
     wstring id, name;
     App app;
     wchar_t ic = 0;
     Surface* from = nullptr;               // has the mouse until it is let go
+    bool move = false;                     // dropped over a screen its open window goes there, instead of a new one
+    wstring pic = L"";                     // another picture than that of the program
 };
+bool toss_on();                            // toss.cpp: a program let go over a screen opens there
+HMONITOR toss_over(const Carry& c, POINT p, POINT from);
+void toss_show(const Carry& c, HMONITOR m);
+void toss(const Carry& c, HMONITOR m);
+bool toss_waits(const wstring& key);
+void toss_end();
+wstring screen_say(HMONITOR m);            // nest.cpp: "left screen"
 extern Carry carry;
 extern bool arranging;
 extern int arrange_tab;                    // 0 bar, 1 dock, 2 cards

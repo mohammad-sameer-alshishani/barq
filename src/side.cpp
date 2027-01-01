@@ -199,7 +199,7 @@ static void menu(HMONITOR m, POINT p) {
     int c = popup(host, p, {{3, T(L"Arrange by dragging", L"تعديل بالسحب")}, {1, T(L"Hide it for now", L"اخفيها هسا")}, {2, T(L"Settings of the board", L"إعدادات اللوحة")}});
     if (c == 3) side_arrange(true);
     if (c == 1) { for (auto& b : boards) if (b.m == m) b.away = true; side_windows(); }
-    if (c == 2) settings_open(L"cards");
+    if (c == 2) settings_open(L"screens");
 }
 void Sheet::paint() {
     wstring b = cfg.s("side.back", L"glass");

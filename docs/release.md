@@ -1,3 +1,14 @@
+## 0.14.0
+
+**New**
+- Drag a program onto a screen and it opens there: from the dock, from Start, or from the results of its search. One that is open already moves to that screen, with `Ctrl` it opens another window. `Esc` leaves it. Games choose their screen themselves. One switch turns it off: Settings, Dock.
+- The settings are sorted anew. The long page with quick tools is now four: Screenshots, Files and disks, Phone and devices, Privacy and safety. Everything about the screens is on one page, Ramadan stands with the prayer times, and the adhkar with the occasions. Nothing that you have set has changed, and the search finds everything as before.
+
+**Fixed**
+- Games in a borderless window that opened a little too small, or beside the corner, now get the whole screen from the start. Before, it took a change to full screen and back.
+
+**اسحب البرنامج على الشاشة اللي بدك ياها وبيفتح فيها:** من الدوك أو من ستارت أو من نتيجة البحث، ولو مفتوح أصلاً بينتقل إلها. **والإعدادات ترتبت من جديد:** لقطات وتسجيل، الملفات والأقراص، التلفون والأجهزة، الخصوصية والأمان، والشاشات، كل وحدة بصفحة، ورمضان مع الصلاة. وما تغيّر ولا إعداد عندك. وألعاب البوردرلس بتاخذ كل الشاشة من أول ما تفتح.
+
 ## 0.13.0
 
 **New**

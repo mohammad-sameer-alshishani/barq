@@ -432,13 +432,40 @@ void clip_use(const wstring& t, bool paste) {
 }
 
 // ---------------------------------------------------------------- is a game or film in front?
+enum { FIT_NO, FIT_MOVE, FIT_STRETCH };
 // A game without a frame often asks for the corner of the screen in the coordinates that Windows counts from the end of the
-// bar. It then stands as far down as the bar is high: its lower edge is cut off, and it does not look like full screen.
-static bool pushed(const RECT& r, const RECT& mon, const RECT& work, LONG style) {
-    if (style & (WS_CAPTION | WS_THICKFRAME)) return false; // WS_CAPTION is WS_BORDER and WS_DLGFRAME: no frame of any kind
+// bar. It then stands as far down as the bar is high: its lower edge is cut off, and it does not look like full screen. Others
+// ask how much room is free when they start, and take only that. bare: no frame of any kind. game: one that is known as such,
+// with others only the first and quite certain case counts.
+static int unfit(const RECT& r, const RECT& mon, const RECT& work, bool bare, bool game) {
+    if (!bare) return FIT_NO;
     auto near_ = [](long a, long b) { return std::abs(a - b) <= 2; };
-    long dx = r.left - mon.left, dy = r.top - mon.top, wx = work.left - mon.left, wy = work.top - mon.top;
-    return (dx > 2 || dy > 2) && near_(dx, wx) && near_(dy, wy) && near_(r.right - r.left, mon.right - mon.left) && near_(r.bottom - r.top, mon.bottom - mon.top);
+    long dx = r.left - mon.left, dy = r.top - mon.top, wx = work.left - mon.left, wy = work.top - mon.top, w = r.right - r.left, h = r.bottom - r.top;
+    bool full = near_(w, mon.right - mon.left) && near_(h, mon.bottom - mon.top), off = std::abs(dx) > 2 || std::abs(dy) > 2;
+    if (full && off && near_(dx, wx) && near_(dy, wy)) return FIT_MOVE;
+    if (!game) return FIT_NO;
+    if (full && off) return FIT_MOVE;
+    bool less = !near_(work.right - work.left, mon.right - mon.left) || !near_(work.bottom - work.top, mon.bottom - mon.top);
+    if (less && near_(w, work.right - work.left) && near_(h, work.bottom - work.top) && ((near_(dx, wx) && near_(dy, wy)) || !off)) return FIT_STRETCH;
+    return FIT_NO;
+}
+static bool bare_(HWND f) {
+    if (!(GetWindowLongW(f, GWL_STYLE) & (WS_CAPTION | WS_THICKFRAME))) return true; // WS_CAPTION is WS_BORDER and WS_DLGFRAME
+    RECT r{}, c{}; // some keep the style and draw over the frame
+    return GetWindowRect(f, &r) && GetClientRect(f, &c) && !IsZoomed(f) && c.right == r.right - r.left && c.bottom == r.bottom - r.top;
+}
+static bool known_game(HWND f) { // asked many times a second: the answer is kept
+    static HWND of = nullptr;
+    static ULONGLONG at = 0;
+    static bool yes = false;
+    if (ULONGLONG now = GetTickCount64(); f != of || now - at > 20000) of = f, at = now, yes = is_game(lower(window_path(f)));
+    return yes;
+}
+static int unfit(HWND f, const RECT& r, const MONITORINFO& mi) {
+    bool plain = !(GetWindowLongW(f, GWL_STYLE) & (WS_CAPTION | WS_THICKFRAME));
+    if (int k = unfit(r, mi.rcMonitor, mi.rcWork, plain, false)) return k;
+    int k = cfg.b("bar.games", true) ? unfit(r, mi.rcMonitor, mi.rcWork, plain || bare_(f), true) : FIT_NO;
+    return k && known_game(f) ? k : FIT_NO; // who it is, is asked last
 }
 static HWND front_window() {
 #ifdef BARQ_PROF
@@ -456,36 +483,63 @@ bool full_screen(HMONITOR m) {
     MONITORINFO mi{sizeof mi};
     GetWindowRect(f, &r), GetMonitorInfoW(m, &mi);
     if (IsZoomed(f) && (GetWindowLongW(f, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) return false;
-    if (pushed(r, mi.rcMonitor, mi.rcWork, GetWindowLongW(f, GWL_STYLE))) return true;
+    if (unfit(f, r, mi)) return true;
     return r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
+}
+// What a game did with its window, for the day something still looks wrong: the last lines stay in one small file on this PC.
+static void fit_note(HWND f, const RECT& r, const MONITORINFO& mi, const wchar_t* what) {
+    static vector<wstring> said;
+    static wstring last;
+    static ULONGLONG at = 0;
+    wstring path = lower(window_path(f)), l = path.substr(path.find_last_of(L'\\') + 1) + fmt(L" %ld,%ld %ldx%ld style %lx screen %ld,%ld %ldx%ld free %ld,%ld %ldx%ld %s", r.left, r.top, r.right - r.left, r.bottom - r.top, GetWindowLongW(f, GWL_STYLE), mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top, mi.rcWork.left, mi.rcWork.top, mi.rcWork.right - mi.rcWork.left, mi.rcWork.bottom - mi.rcWork.top, what);
+    if (demo || l == last) return;
+    last = l;
+    if (said.size() >= 60) said.erase(said.begin());
+    SYSTEMTIME t;
+    GetLocalTime(&t), said.push_back(fmt(L"%02d-%02d %02d:%02d:%02d ", t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond) + l);
+    if (ULONGLONG now = GetTickCount64(); now - at > 2000 || !at) at = now; // one that changes all the time is not written each time
+    else return;
+    wstring o;
+    for (auto& s : said) o += s + L"\n";
+    write_file(data_dir() + L"\\fit.txt", utf8(o));
 }
 void game_fit() { // once a second, and when another window comes to the front
     static HWND last = nullptr;
-    static int tries = 0;
+    static int tries = 0, all = 0;
     static ULONGLONG since = 0;
     static bool was = false;
     HWND f = front_window();
     HMONITOR m = f ? MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST) : nullptr;
     bool full = m && full_screen(m);
-    if (f != last) last = f, tries = 0, was = full;
+    if (f != last) last = f, tries = all = 0, was = full, shell_full_screen();
     else if (full != was) was = full, shell_full_screen(); // the game itself changed from a window to the whole screen
-    if (!full || !cfg.b("bar.games", true) || IsHungAppWindow(f)) return;
+    if (!f || demo || !cfg.b("bar.games", true) || IsHungAppWindow(f)) return;
     RECT r;
     MONITORINFO mi{sizeof mi};
-    if (!GetWindowRect(f, &r) || !GetMonitorInfoW(m, &mi) || !pushed(r, mi.rcMonitor, mi.rcWork, GetWindowLongW(f, GWL_STYLE))) return;
+    if (!GetWindowRect(f, &r) || !GetMonitorInfoW(m, &mi)) return;
+    int k = full ? unfit(f, r, mi) : FIT_NO;
+    if (!k) { if (!IsIconic(f) && known_game(f)) fit_note(f, r, mi, full ? L"fills it" : L"as it wants"); return; }
     ULONGLONG now = GetTickCount64();
-    if (now - since > 60000) tries = 0;
-    if (tries >= 4) return; // it wants to be there: no tug of war
-    ++tries, since = now;
-    SetWindowPos(f, nullptr, mi.rcMonitor.left, mi.rcMonitor.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+    if (now - since > 12000) tries = 0; // while it starts it may put itself back a few times
+    if (tries >= 4 || all >= 24) return fit_note(f, r, mi, L"left alone"); // it wants to be there: no tug of war
+    ++tries, ++all, since = now;
+    fit_note(f, r, mi, k == FIT_MOVE ? L"to the corner" : L"made larger");
+    SetWindowPos(f, nullptr, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top, (k == FIT_MOVE ? SWP_NOSIZE : 0) | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
 }
 bool selftest_fit() {
     const RECT mon{0, 0, 1920, 1080}, work{0, 43, 1920, 1080}, left{-1440, 119, 0, 1019}, lwork{-1440, 162, 0, 1019};
-    const LONG bare = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS;
-    bool ok = pushed({0, 43, 1920, 1123}, mon, work, bare) && pushed({-1440, 162, 0, 1062}, left, lwork, bare); // on the main screen and at its side
-    ok &= !pushed({0, 0, 1920, 1080}, mon, work, bare) && !pushed({0, 43, 1920, 1123}, mon, mon, bare);         // right already, or nothing is reserved
-    ok &= !pushed({0, 43, 1920, 1123}, mon, work, WS_OVERLAPPEDWINDOW | WS_VISIBLE) && !pushed({0, 43, 1920, 1080}, mon, work, bare); // a window with a frame, one of the size of the free room
-    ok &= !pushed({0, 90, 1920, 1170}, mon, work, bare) && !pushed({300, 43, 2220, 1123}, mon, work, bare);     // somebody put it there
+    auto is = [&](RECT r, const RECT& m, const RECT& w, bool bare, bool game, int k) { return unfit(r, m, w, bare, game) == k; };
+    bool ok = true;
+    for (bool g : {false, true}) {
+        ok &= is({0, 43, 1920, 1123}, mon, work, true, g, FIT_MOVE) && is({-1440, 162, 0, 1062}, left, lwork, true, g, FIT_MOVE); // on the main screen and at its side
+        ok &= is({0, 0, 1920, 1080}, mon, work, true, g, FIT_NO) && is({300, 200, 1580, 920}, mon, work, true, g, FIT_NO);      // right already, or a small window
+        ok &= is({0, 43, 1920, 1123}, mon, work, false, g, FIT_NO) && is({0, 43, 1920, 1080}, mon, work, false, g, FIT_NO);     // with a frame
+        ok &= is({0, 0, 1920, 1080}, mon, mon, true, g, FIT_NO);                                                                // nothing is reserved
+    }
+    ok &= is({0, 90, 1920, 1170}, mon, work, true, false, FIT_NO) && is({0, 43, 1920, 1080}, mon, work, true, false, FIT_NO);   // a program that is no game may stand there
+    ok &= is({0, 21, 1920, 1101}, mon, work, true, true, FIT_MOVE) && is({0, -43, 1920, 1037}, mon, work, true, true, FIT_MOVE); // of full size, but not in the corner
+    ok &= is({0, 43, 1920, 1080}, mon, work, true, true, FIT_STRETCH) && is({0, 0, 1920, 1037}, mon, work, true, true, FIT_STRETCH) && is({-1440, 162, 0, 1019}, left, lwork, true, true, FIT_STRETCH); // it took only the free room
+    ok &= is({0, 20, 1920, 1057}, mon, work, true, true, FIT_NO) && is({0, 0, 1600, 900}, mon, work, true, true, FIT_NO);
     return ok;
 }
 

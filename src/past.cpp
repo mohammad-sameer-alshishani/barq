@@ -210,7 +210,7 @@ struct PastWin : WinFrame {
         if (v.empty()) {
             glyph(0xE81C, {r.x, r.y + 120, r.w, 70}, 48, fade(th.dim, .6f));
             text(on_() ? T(L"Nothing yet", L"لسا ما في إشي") : T(L"It is switched off", L"مطفية"), {r.x, r.y + 200, r.w, 30}, 17, th.text, CENTER, 650);
-            text(on_() ? T(L"As soon as your windows have stood still for a moment, Barq remembers their places here.", L"أول ما نوافذك تثبت شوي، برق بيتذكر أماكنهم هون.") : T(L"Settings, quick tools, places of windows.", L"الإعدادات، الأدوات السريعة، ترتيب النوافذ."), {r.x + 60, r.y + 232, r.w - 120, 44}, 13.5f, th.dim, CENTER, 400, TF_WRAP);
+            text(on_() ? T(L"As soon as your windows have stood still for a moment, Barq remembers their places here.", L"أول ما نوافذك تثبت شوي، برق بيتذكر أماكنهم هون.") : T(L"Settings, Windows, places of windows.", L"الإعدادات، النوافذ، ترتيب النوافذ."), {r.x + 60, r.y + 232, r.w - 120, 44}, 13.5f, th.dim, CENTER, 400, TF_WRAP);
             return;
         }
         at = std::min(at, v.size() - 1);

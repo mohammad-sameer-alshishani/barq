@@ -162,8 +162,8 @@ bool daily_size(const wstring& k, SIZE& z) {
     return true;
 }
 bool daily_click(const wstring& k) {
-    if (k == L"habit") settings_open(L"cards");
-    else if (k == L"quran") settings_open(L"pray");
+    if (k == L"habit") settings_open(L"day");
+    else if (k == L"quran") settings_open(L"days");
     else return false;
     return true;
 }

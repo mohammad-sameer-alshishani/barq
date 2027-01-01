@@ -211,7 +211,7 @@ static LRESULT CALLBACK host_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (w == 100) shot_open();
         if (w == 210 || w == 211) fun_key((int)w - 210);
         if ((w >= 220 && w < 230) || (w >= 240 && w < 270) || (w >= 340 && w < 360) || (w >= 400 && w < 480)) more_key((int)w);
-        if (w == 5) { if (layouts.empty()) settings_open(L"tools"); else layout_apply(0); }
+        if (w == 5) { if (layouts.empty()) settings_open(L"wins"); else layout_apply(0); }
         return 0;
 #ifdef BARQ_PROF
     case WM_APP + 78: // for tests: says things that otherwise need the right moment
@@ -350,7 +350,7 @@ static int shots(const wstring& dir) {
     { auto v = base(L"11"); v.insert(v.begin(), {demo_card(L"pray", 80, 130, 1.35f), demo_card(L"zikr", 80, 420, 1.35f), demo_card(L"soon", 730, 130, 1.35f), demo_card(L"note", 760, 420, 1.35f), demo_card(L"date", 1380, 130, 1.35f)}); done(L"cards.png", v); }
     { auto v = base(L"10"); v.push_back(demo_settings(L"pray", 460, 130)), done(L"pray.png", v); }
     { auto v = base(L"10"); cfg.v["pet.on"] = L"1", cfg.v["pet.list"] = L"cat,robot"; v.push_back(demo_settings(L"pets", 460, 130)), done(L"pets.png", v); }
-    { auto v = base(L"10"); v.push_back(demo_settings(L"tools", 460, 130)), done(L"tools.png", v); }
+    { auto v = base(L"10"); v.push_back(demo_settings(L"shots", 460, 130)), done(L"tools.png", v); }
     { auto v = base(L"10"); open(L"start", 960, true), open(L"quick", 1760, false), open(L"home", 260, false), done(L"panels.png", v); }
     { auto v = base(L"10"); v.push_back(demo_tasks(470, 130)), done(L"tasks.png", v); }
     { auto v = base(L"10"); v.push_back(demo_remind(300, 200)), v.push_back(demo_adhkar(1250, 340)), done(L"day.png", v); }
@@ -543,6 +543,8 @@ static int selftest() {
     extern bool selftest_pip(), selftest_nest(), selftest_line(), selftest_lately(), selftest_fresh();
     extern bool selftest_limit(), selftest_story(), selftest_boots(), selftest_match(), selftest_tall(), selftest_tapes(), selftest_pins13(), selftest_open_with();
     check(selftest_limit(), "time limits: five minutes before, at the end, each quarter of an hour, a new day");
+    extern bool selftest_toss();
+    check(selftest_toss(), "a program onto a screen: in the middle, not larger than the room, whose window it is");
     check(selftest_story(), "the month and the year: days and sums together, the longest day, games and habits");
     check(selftest_boots(), "slow starts: when it is calm, whose cost is whose, thirty of them");
     check(selftest_match(), "football: the answer of the site, rubbish, one team once");

@@ -154,7 +154,7 @@ static wstring span_text(double sec) {
 static wstring answer(Do d, wstring& sub) { // what is asked, and the answer
     if (d == SAY_TIME) return sub = date_text(ar ? L"dddd، d MMMM" : L"dddd, d MMMM"), time_text();
     if (d == SAY_SKY) return sub = weather.ok ? weather.city : L"", weather.ok ? fmt(L"%.0f°  ·  ", weather.t) + weather_text(weather.code) : wstring(T(L"The weather is not here yet", L"الطقس لسا ما وصل"));
-    if (!pray_ready()) return sub = T(L"Settings, Panels and weather", L"بالإعدادات، اللوحات والطقس"), T(L"Choose your town first", L"اختار مدينتك أول");
+    if (!pray_ready()) return sub = T(L"Settings, Start, keys and weather", L"بالإعدادات، ستارت والأزرار والطقس"), T(L"Choose your town first", L"اختار مدينتك أول");
     PrayNow p = pray_now();
     int on = p.stage ? p.cur : p.next;
     return sub = pray_words(p), wstring(pray_name(on, p.stage || on)) + L"  ·  " + clock_text(p.m[on]);

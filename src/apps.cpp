@@ -296,11 +296,11 @@ void pin_off(const App& a, HMONITOR m) {
     else i->on = left;
     pins_save();
 }
-void launch(const App& a, bool admin) {
+void launch(const App& a, bool admin, HMONITOR on) {
     const wchar_t* v = admin ? L"runas" : nullptr;
-    if (is_path(a.target)) run(a.target, a.args, v);
-    else if (a.target.find(L':') != wstring::npos && a.target.rfind(L"shell:", 0) != 0) run(a.target); // ms-settings:, https:
-    else run(L"shell:AppsFolder\\" + a.target, L"", v);
+    if (is_path(a.target)) run(a.target, a.args, v, on);
+    else if (a.target.find(L':') != wstring::npos && a.target.rfind(L"shell:", 0) != 0) run(a.target, L"", nullptr, on); // ms-settings:, https:
+    else run(L"shell:AppsFolder\\" + a.target, L"", v, on);
 }
 
 // ---------------------------------------------------------------- installed programs

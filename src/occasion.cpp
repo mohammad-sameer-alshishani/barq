@@ -125,7 +125,7 @@ bool occ_card(Surface& u, const wstring& k, Rc r) {
 bool occ_click(const wstring& k) { // which one it is
     if (k != L"days") return false;
     auto v = soon_list();
-    if (v.empty()) return settings_open(L"pray"), true;
+    if (v.empty()) return settings_open(L"days"), true;
     vector<std::pair<int, wstring>> m;
     Soon now;
     int at = -1;
@@ -135,7 +135,7 @@ bool occ_click(const wstring& k) { // which one it is
     POINT p;
     GetCursorPos(&p);
     int c = popup(host, p, m, at);
-    if (c == 100) settings_open(L"pray");
+    if (c == 100) settings_open(L"days");
     else if (c > 0) cfg.set("occ.show", v[c - 1].key), cards_tick(true);
     return true;
 }
@@ -226,7 +226,7 @@ void occ_tick() {
         wstring a, b, e;
         if (!words_for(soon_list(), days, a, b, e)) continue;
         said += m, cfg.keep("occ.said", said);
-        note_say({e, 0, a, b, {0, 0, 0, 0}, false, [] { settings_open(L"pray"); }}, 12000, true);
+        note_say({e, 0, a, b, {0, 0, 0, 0}, false, [] { settings_open(L"days"); }}, 12000, true);
         return;
     }
 }

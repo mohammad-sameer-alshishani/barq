@@ -355,7 +355,7 @@ static void heard(int what, const string& who, const string& cmd) { // on the UI
         phones.back().day = t.wYear * 10000 + t.wMonth * 100 + t.wDay;
         { std::lock_guard g(desk->m); if (!desk->phones.empty()) desk->phones.back().day = phones.back().day; }
         phones_save(), settings_touch();
-        note_say({L"", 0xE8EA, fmt(T(L"\"%s\" is a remote now", L"\u202B\"%s\" صار ريموت\u202C"), phones.back().name.c_str()), T(L"What it may do is in the settings", L"شو مسموحله: من الإعدادات"), {0, 0, 0, 0}, true, [] { settings_open(L"tools"); }}, 4000);
+        note_say({L"", 0xE8EA, fmt(T(L"\"%s\" is a remote now", L"\u202B\"%s\" صار ريموت\u202C"), phones.back().name.c_str()), T(L"What it may do is in the settings", L"شو مسموحله: من الإعدادات"), {0, 0, 0, 0}, true, [] { settings_open(L"devices"); }}, 4000);
     }
     if (what == S_DO) {
         bool fresh = GetTickCount64() - seen_ > 9000 || !seen_;

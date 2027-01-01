@@ -80,7 +80,8 @@ struct Card : Surface {
         else if (e.kind == CLICK && !moved) {
             if (kind == L"music") { if (media.any && (e.x < 112 || e.y < 80)) song_go(); else media_cmd(0); } // the picture and the name: to who plays it
             else if (kind == L"system") tasks_open();
-            else if (kind == L"pray" || kind == L"soon") settings_open(L"pray");
+            else if (kind == L"pray") settings_open(L"pray");
+            else if (kind == L"soon") settings_open(L"days");
             else if (kind == L"zikr") zikr_next();
             else if (kind == L"note" || kind == L"todo") focus = &note;
             else if (daily_click(kind) || photo_click(kind) || also_click(kind)) {}

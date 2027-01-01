@@ -197,6 +197,26 @@ struct Settings : Window, Rows {
     }
 
     // ------------------------------------------------------------ pages
+    void glass_rows() {
+        head(T(L"Window glass", L"زجاج النوافذ"));
+        sw(T(L"Glass behind windows", L"زجاج خلف النوافذ"), T(L"Everything goes back to normal when you switch it off or quit Barq", L"كل إشي بيرجع طبيعي لما تطفيها أو تسكّر برق"), "glass.on", false);
+        num(T(L"How much", L"القوة"), T(L"More glass makes text a little paler", L"كل ما زاد الزجاج بهتت الكتابة شوي"), "glass.much", .1f, 1, .5f, L"%.0f%%", .1f, 100);
+        head(T(L"For these programs", L"للبرامج هاي"));
+        auto v = cfg.list("glass.apps", L"explorer.exe,notepad.exe");
+        for (int i = 0; i < (int)v.size(); ++i) {
+            Rc r = row(v[i], L"", 46, 60, 0xE737);
+            iconbtn(id("gx", i), {r.r() - 44, r.y + 7, 32, 32}, 0xE711, [v, i]() mutable { v.erase(v.begin() + i), cfg.setlist("glass.apps", v); }, L"", 11);
+        }
+        vector<std::pair<wstring, std::function<void()>>> c;
+        vector<wstring> had;
+        for (auto& q : wins) {
+            wstring e = q.key.substr(q.key.find_last_of(L'\\') + 1);
+            if (q.path.size() < 3 || q.path[1] != L':') continue;
+            if (std::find(v.begin(), v.end(), e) != v.end() || std::find(had.begin(), had.end(), e) != had.end()) continue;
+            had.push_back(e), c.push_back({app_name(q), [v, e]() mutable { v.push_back(e), cfg.setlist("glass.apps", v); }});
+        }
+        if (!c.empty()) head(T(L"Open right now", L"المفتوحة هسا")), chips(c, 300);
+    }
     void p_look() {
         title(T(L"Look", L"المظهر"), T(L"Colours and glass for everything. You see it at once.", L"الألوان والزجاج لكل القطع. التغيير بيبيّن فوراً."));
         themes_rows(*this, *this);
@@ -227,6 +247,7 @@ struct Settings : Window, Rows {
         sw(T(L"Shadows", L"الظلال"), L"", "look.shadow", true);
         sw(T(L"Movement", L"الحركة"), T(L"Off: everything jumps into place, for the slowest PCs", L"إذا طفيتها كل إشي بيظهر مباشرة، للأجهزة الضعيفة"), "look.motion", true);
         pick(T(L"Clock", L"الساعة"), L"", "general.clock", L"auto", {{L"auto", T(L"Windows", L"ويندوز")}, {L"12", T(L"12 hours", L"12 ساعة")}, {L"24", T(L"24 hours", L"24 ساعة")}});
+        glass_rows();
     }
     vector<std::pair<const wchar_t*, const wchar_t*>> where() { return {{L"all", T(L"All", L"الكل")}, {L"main", T(L"Main", L"الرئيسية")}, {L"side", T(L"Others", L"الباقي")}}; }
     void p_bar() {
@@ -263,7 +284,6 @@ struct Settings : Window, Rows {
         num(T(L"Height", L"الارتفاع"), L"", "bar.h", 26, 48, 34, L"%.0f", 1);
         pick(T(L"Screens", L"الشاشات"), L"", "bar.screens", L"all", where());
         sw(T(L"Join maximised windows", L"التحم مع النوافذ المكبّرة"), T(L"The bar fills its strip, so no wallpaper shows around it", L"البار بيعبّي مكانه كامل، وما بيبيّن فراغ حواليه"), "bar.join", true);
-        sw(T(L"Games fill the whole screen", L"الألعاب بتعبّي الشاشة كلها"), T(L"A borderless game that the bar pushed down goes back to the corner, and the bar gives way", L"لعبة بوردرلس نزّلها البار بترجع لزاوية الشاشة، والبار بيختفي"), "bar.games", true);
         sw(T(L"Window title", L"عنوان النافذة"), T(L"Beside the name of the program", L"جنب اسم البرنامج"), "bar.titles", false);
         vector<std::pair<const wchar_t*, const wchar_t*>> d;
         static wchar_t names[8][4], keys[8][2];
@@ -281,6 +301,7 @@ struct Settings : Window, Rows {
         pick(T(L"Open windows", L"النوافذ المفتوحة"), T(L"What the dock on each screen shows", L"شو بيعرض الدوك على كل شاشة"), "dock.here", L"1", {{L"1", T(L"Its own screen", L"تبعت شاشته بس")}, {L"0", T(L"All, the same everywhere", L"الكل، نفس الإشي")}}, 330);
         sw(T(L"Preview windows", L"معاينة النوافذ"), T(L"Live pictures when you point at a program", L"صورة حية لما توقف على البرنامج"), "dock.peek", true);
         sw(T(L"End task", L"إنهاء المهمة (End task)"), T(L"In the menu of a right click on an open program. It ends at once, and what is not saved is lost.", L"بقائمة الكليك اليمين على برنامج مفتوح. بيسكّر فوراً، واللي مش محفوظ بيروح."), "dock.end", true);
+        sw(T(L"Drag a program onto a screen", L"اسحب برنامج على شاشة"), T(L"Take it from the dock or from Start and let go over a screen: it opens there. One that is open moves there, with Ctrl it gets a new window.", L"امسكه من الدوك أو من ستارت وأفلته فوق أي شاشة، وبيفتح هناك. المفتوح أصلًا بينتقل لهناك، ومع Ctrl بيفتح نافذة جديدة."), "toss.on", true);
         sw(T(L"Files onto a program", L"ملف على أيقونة برنامج"), T(L"Drag a file onto a program in the dock, and it opens with it", L"اسحب ملف فوق برنامج بالدوك وبيفتح فيه"), "dock.drop", true);
         if (screens_all().size() > 1 || demo) sw(T(L"Every screen its own programs", L"كل شاشة إلها برامجها"), T(L"Pinning changes only the dock of that screen. While arranging, drag from one dock to another.", L"التثبيت والشيل بيغيّر دوك هالشاشة بس. وبالتعديل بالسحب بتنقل من دوك لدوك."), "dock.each", false);
         sw(T(L"Last files of a program", L"آخر ملفات البرنامج"), T(L"In the same menu. Windows keeps this list, Barq only asks for it at the click. Not every program tells Windows.", L"بنفس القائمة. ويندوز هو اللي حافظها، وبرق بيسأله وقت الكبسة بس. ومش كل البرامج بتسجّل ملفاتها."), "dock.late", true);
@@ -353,7 +374,7 @@ struct Settings : Window, Rows {
         }
     }
     void p_panels() {
-        title(T(L"Panels and weather", L"اللوحات والطقس"), T(L"Start, clipboard, keys and the town for the weather.", L"قائمة ابدأ، الحافظة، الأزرار، ومدينة الطقس."));
+        title(T(L"Start, keys and weather", L"ستارت والأزرار والطقس"), T(L"The town, the search of Start, the clipboard, shortcuts and strokes.", L"مدينتك، وبحث ستارت، والحافظة، والاختصارات وحركات الماوس."));
         head(T(L"Weather", L"الطقس"));
         row(town(), T(L"From open-meteo.com: free, no account. Only the position of the town is sent.", L"من open-meteo.com: مجاني وبدون حساب. بنبعت بس موقع المدينة."), 58, 20, 0xE819);
         field(id("city"), {x, y, w - 130, 42}, city, T(L"Another town", L"مدينة ثانية"), 0xE721);
@@ -371,16 +392,6 @@ struct Settings : Window, Rows {
             y += 40;
         }
         pick(T(L"Unit", L"الوحدة"), L"", "weather.unit", L"c", {{L"c", L"°C"}, {L"f", L"°F"}});
-        head(T(L"Keys", L"الأزرار"));
-        sw(T(L"The Windows key opens Barq's Start", L"زر الويندوز بيفتح قائمة برق"), T(L"Win+V opens Barq's clipboard. All other shortcuts stay as they are.", L"و Win+V بيفتح حافظة برق. باقي الاختصارات زي ما هي."), "keys.win", true);
-        keys_rows(*this, *this), wheel_rows(*this, *this), strokes_rows(*this, *this), money_rows(*this, *this);
-        head(T(L"Clipboard", L"الحافظة"));
-        sw(T(L"Remember what I copy", L"تذكّر اللي بنسخه"), T(L"In memory only. Passwords from password managers are left out.", L"بالذاكرة بس. وكلمات السر من برامج كلمات السر ما بتنحفظ."), "clip.on", true);
-        sw(T(L"Paste with one click", L"لصق بكبسة وحدة"), T(L"Into the window you were in", L"بالنافذة اللي كنت فيها"), "clip.paste", true);
-        num(T(L"How many", L"كم عنصر"), L"", "clip.max", 5, 100, 25, L"%.0f", 5);
-        line_rows(*this, *this);
-        plain_rows(*this, *this);
-        twist_rows(*this, *this);
         head(T(L"Search and calendar", L"البحث والتقويم"));
         sw(T(L"Commands in Start", L"أوامر بقائمة ابدأ"), T(L"\"shut down in an hour\", \"volume 30\", \"timer 10\", \"mute\"", L"\"طفّي بعد ساعة\"، \"الصوت 30\"، \"مؤقت 10\"، \"اكتم\""), "start.orders", true);
         often_rows(*this, *this);
@@ -389,6 +400,17 @@ struct Settings : Window, Rows {
         sw(T(L"Files in Start's search", L"ملفات ببحث قائمة ابدأ"), T(L"From the index Windows keeps anyway. Nothing leaves this PC.", L"من فهرس ويندوز الموجود أصلاً. وما بيطلع إشي من جهازك."), "start.files", true);
         pick(T(L"Search the web with", L"محرك البحث"), L"", "start.web", L"https://www.google.com/search?q=", {{L"https://www.google.com/search?q=", L"Google"}, {L"https://duckduckgo.com/?q=", L"DuckDuckGo"}, {L"https://www.bing.com/search?q=", L"Bing"}}, 320);
         sw(T(L"The week begins on Sunday", L"الأسبوع بيبدأ الأحد"), L"", "general.sunday", true);
+        money_rows(*this, *this);
+        head(T(L"Clipboard", L"الحافظة"));
+        sw(T(L"Remember what I copy", L"تذكّر اللي بنسخه"), T(L"In memory only. Passwords from password managers are left out.", L"بالذاكرة بس. وكلمات السر من برامج كلمات السر ما بتنحفظ."), "clip.on", true);
+        sw(T(L"Paste with one click", L"لصق بكبسة وحدة"), T(L"Into the window you were in", L"بالنافذة اللي كنت فيها"), "clip.paste", true);
+        num(T(L"How many", L"كم عنصر"), L"", "clip.max", 5, 100, 25, L"%.0f", 5);
+        line_rows(*this, *this);
+        plain_rows(*this, *this);
+        head(T(L"Keys", L"الأزرار"));
+        sw(T(L"The Windows key opens Barq's Start", L"زر الويندوز بيفتح قائمة برق"), T(L"Win+V opens Barq's clipboard. All other shortcuts stay as they are.", L"و Win+V بيفتح حافظة برق. باقي الاختصارات زي ما هي."), "keys.win", true);
+        keys_rows(*this, *this), wheel_rows(*this, *this), strokes_rows(*this, *this);
+        twist_rows(*this, *this);
         speak_rows(*this, *this);
     }
     // ------------------------------------------------------------ wallpapers
@@ -636,7 +658,6 @@ struct Settings : Window, Rows {
         chips(c, 200);
         mine_rows(*this, *this);
         also_card_rows(*this, *this);
-        side_rows(*this, *this);
         head(T(L"Photos", L"الصور"));
         {
             wstring p = cfg.s("photo.path");
@@ -648,13 +669,6 @@ struct Settings : Window, Rows {
         pick(T(L"Shape", L"الشكل"), L"", "photo.shape", L"wide", {{L"wide", T(L"Wide", L"عريض")}, {L"square", T(L"Square", L"مربع")}, {L"tall", T(L"Tall", L"طويل")}}, 300);
         pick(T(L"Another one every", L"غيّر الصورة كل"), T(L"Or click the card", L"أو اكبس على الكرت"), "photo.every", L"30", {{L"5", T(L"5 min", L"5 دقايق")}, {L"30", T(L"30 min", L"30 دقيقة")}, {L"240", T(L"4 hours", L"4 ساعات")}, {L"1440", T(L"Day", L"يوم")}, {L"0", T(L"Never", L"أبداً")}}, 430);
         sw(T(L"In a mixed order", L"بدون ترتيب"), L"", "photo.mix", true);
-        head(T(L"Habits", L"العادات"));
-        auto hs = habit_names();
-        for (size_t i = 0; i < hs.size(); ++i) drop_row(id("hab", (int)i), hs[i], L"", 0xE73E, [i] { habit_drop(i); });
-        habit.enter = [this] { habit_add(habit.t), habit.put(L""); };
-        field(id("habn"), {x, y, w - 120, 42}, habit, T(L"Something for every day: water, a walk...", L"إشي لكل يوم: شرب مي، مشي..."), 0xE710);
-        button(id("haba"), {x + w - 112, y, 112, 42}, 0, T(L"Add", L"أضف"), [this] { habit.enter(); }, true), y += 50;
-        text(T(L"They show up on the card. A click there says that it is done today.", L"بتطلع على كرت العادات، وكبسة هناك يعني عملتها اليوم."), {x + 4, y, w, 22}, 12.5f, th.dim), y += 28;
         head(T(L"Notes", L"ورق الملاحظات"));
         pick(T(L"Paper", L"لون الورقة"), T(L"A removed note keeps its text and brings it back", L"الورقة اللي بتشيلها بيضل نصها، وبيرجع معها"), "note.paper", L"0", {{L"0", T(L"Glass", L"زجاج")}, {L"1", T(L"Yellow", L"أصفر")}, {L"2", T(L"Pink", L"زهري")}, {L"3", T(L"Green", L"أخضر")}, {L"4", T(L"Blue", L"أزرق")}}, 340);
         num(T(L"Letters", L"حجم الخط"), L"", "note.size", 12, 30, 16, L"%.0f", 1);
@@ -666,7 +680,7 @@ struct Settings : Window, Rows {
         text(T(L"The card is under Desktop cards.", L"الكرت موجود بصفحة كروت سطح المكتب."), {x + 4, y, w, 22}, 12.5f, th.dim), y += 28;
     }
     void p_pray() {
-        title(T(L"Prayer and days", L"الصلاة والمناسبات"), T(L"Worked out on this PC from the place of your town. Nobody is asked online.", L"بتنحسب على جهازك من موقع مدينتك، وبدون نت."));
+        title(T(L"Prayer and Ramadan", L"الصلاة ورمضان"), T(L"Worked out on this PC from the place of your town. Nobody is asked online.", L"بتنحسب على جهازك من موقع مدينتك، وبدون نت."));
         sw(T(L"Prayer times", L"مواقيت الصلاة"), T(L"The island tells you when it is time", L"الجزيرة بتخبرك لما يحين الوقت"), "pray.on", pray_home());
         Rc r = row(pray_ready() ? town() : wstring(T(L"Which town are you in?", L"بأي مدينة أنت؟")), T(L"The same town as for the weather", L"نفس مدينة الطقس"), 58, 150, 0xE819);
         button(id("ptown"), {r.r() - 136, r.cy() - 18, 124, 36}, 0, T(L"Change", L"تغيير"), [this] { go(L"panels"); }, !pray_ready());
@@ -726,45 +740,6 @@ struct Settings : Window, Rows {
         button(id("ptry"), {x, y + 4, 190, 38}, 0xE7F4, T(L"See the reminder", L"شوف تنبيه الأذان"), [] { pray_say(pray_now().next, SAY_ADHAN, 0, false); }, true);
         if (cfg.b("iqama.on", true)) button(id("ptry2"), {x + 200, y + 4, 190, 38}, 0xE7F4, T(L"And for the iqamah", L"شوف تنبيه الإقامة"), [] { int n = pray_now().next; pray_say(n, SAY_TOGO, std::max(1, iqama_min(n, false) - (int)cfg.f("pray.adhan", 4)), false); });
         y += 54;
-        head(T(L"Hijri date", L"التاريخ الهجري"));
-        sw(T(L"Show it", L"إظهاره"), T(L"In the island, the calendar and on the cards", L"بالجزيرة والتقويم والكروت"), "hijri.on", pray_home());
-        num(hijri_text(true).c_str(), T(L"Move it by days if the moon was seen on another day", L"قدّمه أو أخّره يوم حسب رؤية الهلال"), "hijri.shift", -2, 2, 0, L"\u200E%+.0f", 1);
-        quran_rows();
-        head(T(L"Days that are coming", L"المناسبات الجاية"));
-        sw(T(L"Ramadan and both Eids", L"رمضان والعيدين"), L"", "soon.islam", pray_home());
-        occ_more_rows(*this, *this), occ_rows(*this, *this);
-        field(id("dn"), {x, y, w - 300, 42}, day_name, T(L"Exam, trip, birthday", L"امتحان، سفرة، عيد ميلاد"), 0xE710);
-        field(id("dd"), {x + w - 292, y, 166, 42}, day_date, T(L"day/month/year", L"يوم/شهر/سنة"));
-        button(id("da"), {x + w - 118, y, 118, 42}, 0, T(L"Add", L"أضف"), [this] { add_day(); }, true), y += 48;
-        if (bad_date) text(T(L"Write the date like 25/6/2027", L"اكتب التاريخ مثل 25/6/2027"), {x + 4, y, w, 22}, 12.5f, rgb(0xff6b6b)), y += 26;
-        head(T(L"Remembrance and beads", L"الأذكار والمسبحة"));
-        num(T(L"A new one every", L"ذكر جديد كل"), T(L"Minutes", L"دقايق"), "zikr.min", 1, 60, 10, L"%.0f", 1);
-        pick(T(L"Beads", L"المسبحة"), L"", "zikr.mode", L"after", {{L"after", L"33 · 33 · 34"}, {L"free", T(L"Up to 100", L"لحد 100")}}, 240);
-        auto z = cfg.list("zikr.mine", L"", L'|');
-        for (size_t i = 0; i < z.size(); ++i) drop_row(id("zx", i), z[i], L"", 0xE734, [z, i]() mutable { z.erase(z.begin() + i), cfg.setlist("zikr.mine", z, L'|'); });
-        field(id("zo"), {x, y, w - 126, 42}, own, T(L"Words of your own", L"ذكر أو دعاء من عندك"), 0xE710);
-        button(id("za"), {x + w - 118, y, 118, 42}, 0, T(L"Add", L"أضف"), [this] { own.enter(); }, true), y += 50;
-    }
-    void p_day() {
-        title(T(L"Your day", L"يومك"), T(L"Reminders, adhkar, Ramadan, the light in the evening, focus and rest.", L"التذكيرات والأذكار ورمضان وضو المسا والتركيز والراحة."));
-        morning_rows(*this, *this);
-        badges_rows(*this, *this);
-        head(T(L"Reminders", L"التذكيرات"));
-        sw(T(L"Reminders", L"التذكيرات"), T(L"Type in Start: remind me tomorrow at 5 meeting", L"اكتب بقائمة ابدأ: ذكرني بكرا الساعة 5 اجتماع"), "remind.on", true);
-        if (cfg.b("remind.on", true)) {
-            sw(T(L"With a sound", L"مع صوت"), T(L"One short sound of Windows", L"صوت ويندوز قصير مرة وحدة"), "remind.sound", true);
-            pick(T(L"Put off by", L"تأجيل"), T(L"The second button in the island", L"الزر الثاني بالجزيرة"), "remind.snooze", L"10", {{L"5", T(L"5 min", L"5 د")}, {L"10", T(L"10 min", L"10 د")}, {L"15", T(L"15 min", L"15 د")}, {L"30", T(L"30 min", L"30 د")}}, 300);
-            button(id("rop"), {x, y + 4, 230, 38}, 0xEA8F, T(L"All reminders", L"كل التذكيرات"), [] { remind_open(L""); }, true), y += 50;
-        }
-        head(T(L"Morning and evening adhkar", L"أذكار الصباح والمساء"));
-        sw(T(L"A card at their time", L"كرت بوقتهم"), T(L"Click to count. It goes away when you are through.", L"اكبس عشان تعد. وبيختفي لما تخلص."), "adhkar.on", false);
-        if (cfg.b("adhkar.on", false)) {
-            sw(T(L"In the morning", L"الصبح"), T(L"After Fajr, until Dhuhr", L"بعد الفجر، لحد الظهر"), "adhkar.am", true);
-            if (cfg.b("adhkar.am", true)) num(T(L"After Fajr", L"بعد الفجر"), T(L"Minutes", L"دقايق"), "adhkar.am.after", 0, 120, 20, L"%.0f", 5);
-            sw(T(L"In the evening", L"المسا"), T(L"After Asr, until Isha", L"بعد العصر، لحد العشاء"), "adhkar.pm", true);
-            if (cfg.b("adhkar.pm", true)) num(T(L"After Asr", L"بعد العصر"), T(L"Minutes", L"دقايق"), "adhkar.pm.after", 0, 120, 20, L"%.0f", 5);
-        }
-        button(id("aop"), {x, y + 4, 230, 38}, 0xE734, T(L"Show the card now", L"شوف الكرت هسا"), [] { adhkar_open(); }), y += 50;
         head(T(L"Ramadan", L"رمضان"));
         pick(T(L"Ramadan mode", L"وضع رمضان"), pray_ready() ? T(L"By itself with the Hijri date", L"لحاله حسب التاريخ الهجري") : T(L"Choose your town first", L"اختار مدينتك أول"), "ramadan.mode", L"auto", {{L"auto", T(L"By itself", L"لحاله")}, {L"on", T(L"On", L"شغّال")}, {L"off", T(L"Off", L"مطفي")}}, 300);
         if (cfg.s("ramadan.mode", L"auto") != L"off") {
@@ -773,15 +748,24 @@ struct Settings : Window, Rows {
             sw(T(L"Tell me at imsak", L"ذكّرني وقت الإمساك"), L"", "ramadan.say", true);
             num(T(L"Tarawih after Isha", L"التراويح بعد العشاء"), T(L"A reminder so many minutes after the call. 0: none", L"تذكير بعد الأذان بكم دقيقة. 0: بدون"), "ramadan.tarawih", 0, 120, 20, L"%.0f", 5);
         }
-        head(T(L"Night light", L"ضو الليل"));
-        sw(T(L"Warmer colours in the evening", L"ألوان أدفى المسا"), T(L"From Maghrib on, slowly. Switch the night light of Windows off.", L"من المغرب، شوي شوي. وطفّي الإضاءة الليلية تبعت ويندوز."), "night.on", false);
-        num(T(L"How warm", L"قديش دافي"), L"", "night.k", .1f, 1, .5f, L"%.0f %%", .05f, 100);
-        if (cfg.b("night.on", false)) {
-            pick(T(L"Until", L"لحد"), L"", "night.end", L"fajr", {{L"fajr", T(L"Fajr", L"الفجر")}, {L"rise", T(L"Sunrise", L"الشروق")}}, 220);
-            num(T(L"How slowly", L"على مهل"), T(L"Minutes from the one to the other", L"كم دقيقة لحد ما يكمل"), "night.slow", 5, 120, 45, L"%.0f", 5);
-            sw(T(L"Off while a game runs", L"مطفي وقت اللعب"), L"", "night.game", true);
+    }
+    void p_day() {
+        title(T(L"Your day", L"يومك"), T(L"Reminders, habits, focus and rest, timers and football.", L"التذكيرات والعادات والتركيز والراحة والمؤقتات والمباريات."));
+        morning_rows(*this, *this);
+        head(T(L"Reminders", L"التذكيرات"));
+        sw(T(L"Reminders", L"التذكيرات"), T(L"Type in Start: remind me tomorrow at 5 meeting", L"اكتب بقائمة ابدأ: ذكرني بكرا الساعة 5 اجتماع"), "remind.on", true);
+        if (cfg.b("remind.on", true)) {
+            sw(T(L"With a sound", L"مع صوت"), T(L"One short sound of Windows", L"صوت ويندوز قصير مرة وحدة"), "remind.sound", true);
+            pick(T(L"Put off by", L"تأجيل"), T(L"The second button in the island", L"الزر الثاني بالجزيرة"), "remind.snooze", L"10", {{L"5", T(L"5 min", L"5 د")}, {L"10", T(L"10 min", L"10 د")}, {L"15", T(L"15 min", L"15 د")}, {L"30", T(L"30 min", L"30 د")}}, 300);
+            button(id("rop"), {x, y + 4, 230, 38}, 0xEA8F, T(L"All reminders", L"كل التذكيرات"), [] { remind_open(L""); }, true), y += 50;
         }
-        button(id("ntry"), {x, y + 4, 230, 38}, 0xE706, T(L"See it for five seconds", L"شوفه خمس ثواني"), [] { night_try(); }), y += 50;
+        head(T(L"Habits", L"العادات"));
+        auto hs = habit_names();
+        for (size_t i = 0; i < hs.size(); ++i) drop_row(id("hab", (int)i), hs[i], L"", 0xE73E, [i] { habit_drop(i); });
+        habit.enter = [this] { habit_add(habit.t), habit.put(L""); };
+        field(id("habn"), {x, y, w - 120, 42}, habit, T(L"Something for every day: water, a walk...", L"إشي لكل يوم: شرب مي، مشي..."), 0xE710);
+        button(id("haba"), {x + w - 112, y, 112, 42}, 0, T(L"Add", L"أضف"), [this] { habit.enter(); }, true), y += 50;
+        text(T(L"They show up on the card. A click there says that it is done today.", L"بتطلع على كرت العادات، وكبسة هناك يعني عملتها اليوم."), {x + 4, y, w, 22}, 12.5f, th.dim), y += 28;
         head(T(L"Work and rest in turns", L"تركيز وراحة"));
         sw(T(L"One after the other", L"ورا بعض لحالهم"), T(L"Focus, then a short rest, and every fourth time a long one", L"تركيز، بعده راحة قصيرة، وكل رابع مرة راحة طويلة"), "focus.cycle", true);
         num(T(L"Focus", L"التركيز"), T(L"Minutes", L"دقايق"), "focus.work", 5, 90, 25, L"%.0f", 5);
@@ -806,9 +790,10 @@ struct Settings : Window, Rows {
         }
         also_day_rows(*this, *this);
         match_rows(*this, *this);
+        badges_rows(*this, *this);
     }
-    void p_tools() {
-        title(T(L"Quick tools", L"الأدوات السريعة"), T(L"All of them are in the quick settings as well.", L"كلها موجودة كمان بالإعدادات السريعة."));
+    void p_shots() {
+        title(T(L"Screenshots", L"لقطات وتسجيل"), T(L"Pictures, text and colours from the screen, drawing on it, and recordings.", L"صور ونصوص وألوان من الشاشة، والرسم عليها، والتسجيل."));
         auto go_row = [&](const wchar_t* t, const wstring& sub, wchar_t ic, uint64_t k, const wchar_t* b, std::function<void()> f) {
             Rc r = row(t, sub, 58, 150, ic);
             button(k, {r.r() - 126, r.cy() - 18, 114, 36}, 0, b, f, true);
@@ -840,39 +825,9 @@ struct Settings : Window, Rows {
         go_row(T(L"Read a QR code", L"اقرأ رمز QR"), T(L"From the screen, on this PC. It only shows what is in it, nothing opens by itself.", L"من الشاشة وعلى الجهاز نفسه. بس بيعرضلك شو فيه، وما بيفتح إشي لحاله."), 0xED14, id("t0qr"), T(L"Open", L"افتح"), [] { readqr_soon(); });
         go_row(T(L"Pick a colour", L"لاقط ألوان"), T(L"Click any point of the screen, the code is copied", L"اكبس على أي نقطة بالشاشة، والكود بينتسخ"), 0xEF3C, id("t1"), T(L"Open", L"افتح"), [] { lens_open(1); });
         pick(T(L"Colour code", L"كود اللون"), L"", "pick.form", L"hex", {{L"hex", L"\u200E#3FA2C8"}, {L"rgb", L"\u200Ergb()\u200E"}, {L"hsl", L"\u200Ehsl()\u200E"}}, 270);
-        sw(T(L"Volume of each program", L"صوت لكل برنامج"), T(L"In the quick settings", L"بالإعدادات السريعة"), "quick.apps", true);
-        sw(T(L"Keys", L"اختصارات"), T(L"Ctrl+Alt with T: text, C: colour, W: the first layout below", L"Ctrl+Alt مع T: نص، C: لون، W: أول ترتيب تحت"), "keys.tools", true);
+        sw(T(L"Keys", L"اختصارات"), T(L"Ctrl+Alt with T: text, C: colour, W: the first saved places of windows", L"Ctrl+Alt مع T: نص، C: لون، W: أول ترتيب نوافذ محفوظ"), "keys.tools", true);
         seek_rows(*this, *this);
-        head(T(L"Microphone", L"المايك"));
-        sw(T(L"Mute it from anywhere", L"كتم المايك من أي مكان"), T(L"Ctrl+Alt+M, or the button in the quick settings. It holds for every program.", L"Ctrl+Alt+M، أو الزر بالإعدادات السريعة. وبينكتم عن كل البرامج."), "mic.on", true);
-        if (cfg.b("mic.on", true)) sw(T(L"Red sign in the island", L"إشارة حمرا بالجزيرة"), T(L"As long as nobody can hear you", L"طول ما المايك مكتوم"), "mic.isl", true);
         tall_rows(*this, *this);
-        check_rows(*this, *this);
-        uses_rows(*this, *this), online_rows(*this, *this), outs_rows(*this, *this);
-        head(T(L"Task Manager", L"مدير المهام"));
-        sw(T(L"The one of Barq", L"تبع برق"), T(L"From the processor and memory in the bar, and from every menu", L"من المعالج والرام اللي بالبار، ومن كل القوائم"), "tasks.own", true);
-        if (cfg.b("tasks.own", true)) {
-            sw(T(L"Also with Ctrl+Shift+Esc", L"وكمان مع Ctrl+Shift+Esc"), T(L"In place of the one of Windows. That one stays in Ctrl+Alt+Del.", L"بدل تبع ويندوز. وهداك بيضل موجود بـ Ctrl+Alt+Del"), "keys.tasks", true);
-            button(id("topen"), {x, y + 4, 170, 38}, 0xE9D9, T(L"Open it", L"افتحه"), [] { tasks_open(); }, true), y += 54;
-        }
-        heavy_rows(*this, *this);
-        head(T(L"Places of windows", L"ترتيب النوافذ"));
-        for (size_t i = 0; i < layouts.size(); ++i) {
-            Rc r = row(layouts[i].name, fmt(T(L"%d windows", L"%d نافذة"), (int)layouts[i].v.size()), 54, 200, 0xE7C4);
-            button(id("la", i), {r.r() - 170, r.cy() - 17, 118, 34}, 0, T(L"Bring back", L"رجّعه"), [i] { layout_apply(i); }, true);
-            iconbtn(id("lx", i), {r.r() - 44, r.cy() - 16, 32, 32}, 0xE711, [i] { layout_drop(i); }, T(L"Remove", L"إزالة"), 11);
-        }
-        field(id("ln"), {x, y, w - 176, 42}, spot, T(L"Name: work, games...", L"الاسم: شغل، ألعاب..."), 0xE70F);
-        button(id("ls"), {x + w - 168, y, 168, 42}, 0xE74E, T(L"Save as it is now", L"احفظ الوضع هسا"), [this] { spot.enter(); }, true), y += 50;
-        text(T(L"Put your windows where you like them on all screens, then save.", L"رتّب نوافذك على كل الشاشات زي ما بدك، وبعدها احفظ."), {x + 4, y, w, 22}, 12.5f, th.dim), y += 26;
-        past_rows(*this, *this);
-        head(T(L"Batteries", L"البطاريات"));
-        sw(T(L"Headphones, mouse, keyboard", L"السماعة والماوس والكيبورد"), T(L"Bluetooth devices that tell Windows their charge", L"أجهزة البلوتوث اللي بتعطي نسبة شحنها لويندوز"), "bat.on", true);
-        num(T(L"Tell me at", L"نبّهني عند"), T(L"0: never", L"0: بدون تنبيه"), "bat.low", 0, 50, 20, L"%.0f%%", 5);
-        for (auto& b : bats) { Rc r = row(b.name, L"", 46, 90, b.icon); text(fmt(L"%d%%", b.pct), {r.r() - 90, r.y, 72, r.h - 1}, 15, th.accent, RIGHT, 700); }
-        if (bats.empty()) text(T(L"No connected device reports its charge right now.", L"ما في جهاز موصول بيعطي نسبة شحنه هسا."), {x + 4, y, w, 24}, 12.5f, th.dim), y += 30;
-        remote_rows(*this, *this), send_rows(*this, *this);
-        file_rows();
     }
     void open_row(const wchar_t* t, const wchar_t* sub, wchar_t ic, const wchar_t* what) { // opens one of the windows for files
         Rc r = row(t, sub, 58, 150, ic);
@@ -1003,26 +958,6 @@ struct Settings : Window, Rows {
         story_rows(*this, *this);
         limit_rows(*this, *this);
     }
-    void p_glass() {
-        title(T(L"Window glass", L"زجاج النوافذ"), T(L"Blurred wallpaper behind the programs you choose.", L"خلفيتك المبلورة ورا البرامج اللي بتختارها."));
-        sw(T(L"Glass behind windows", L"زجاج خلف النوافذ"), T(L"Everything goes back to normal when you switch it off or quit Barq", L"كل إشي بيرجع طبيعي لما تطفيها أو تسكّر برق"), "glass.on", false);
-        num(T(L"How much", L"القوة"), T(L"More glass makes text a little paler", L"كل ما زاد الزجاج بهتت الكتابة شوي"), "glass.much", .1f, 1, .5f, L"%.0f%%", .1f, 100);
-        head(T(L"For these programs", L"للبرامج هاي"));
-        auto v = cfg.list("glass.apps", L"explorer.exe,notepad.exe");
-        for (int i = 0; i < (int)v.size(); ++i) {
-            Rc r = row(v[i], L"", 46, 60, 0xE737);
-            iconbtn(id("gx", i), {r.r() - 44, r.y + 7, 32, 32}, 0xE711, [v, i]() mutable { v.erase(v.begin() + i), cfg.setlist("glass.apps", v); }, L"", 11);
-        }
-        vector<std::pair<wstring, std::function<void()>>> c;
-        vector<wstring> had;
-        for (auto& q : wins) {
-            wstring e = q.key.substr(q.key.find_last_of(L'\\') + 1);
-            if (q.path.size() < 3 || q.path[1] != L':') continue;
-            if (std::find(v.begin(), v.end(), e) != v.end() || std::find(had.begin(), had.end(), e) != had.end()) continue;
-            had.push_back(e), c.push_back({app_name(q), [v, e]() mutable { v.push_back(e), cfg.setlist("glass.apps", v); }});
-        }
-        if (!c.empty()) head(T(L"Open right now", L"المفتوحة هسا")), chips(c, 300);
-    }
     // ------------------------------------------------------------ windows
     void zone_pic(Rc r, const wstring& v, bool on) {
         fill(r, 8 * th.radius, on ? fade(th.accent, .3f) : th.fill2);
@@ -1035,7 +970,7 @@ struct Settings : Window, Rows {
         }
     }
     void p_wins() {
-        title(T(L"Windows", L"النوافذ"), T(L"Places to drop them into, Alt+Tab, corners of the screen.", L"أماكن ترميهم فيها، وAlt+Tab، وزوايا الشاشة."));
+        title(T(L"Windows", L"النوافذ"), T(L"Places to drop them into, homes, arrangements and Alt+Tab.", L"أماكن ترميهم فيها، وبيت لكل برنامج، وترتيبات محفوظة، وAlt+Tab."));
         head(T(L"Zones", L"تقسيم الشاشة"));
         sw(T(L"Drop windows into zones", L"ارمي النوافذ بأماكنها"), T(L"Hold the key below while you move a window", L"وإنت بتحرّك النافذة اضغط الزر اللي تحت"), "zones.on", true);
         if (cfg.b("zones.on", true)) {
@@ -1072,39 +1007,31 @@ struct Settings : Window, Rows {
             }
         }
         pip_rows(*this, *this), nest_rows(*this, *this);
+        head(T(L"Places of windows", L"ترتيب النوافذ"));
+        for (size_t i = 0; i < layouts.size(); ++i) {
+            Rc r = row(layouts[i].name, fmt(T(L"%d windows", L"%d نافذة"), (int)layouts[i].v.size()), 54, 200, 0xE7C4);
+            button(id("la", i), {r.r() - 170, r.cy() - 17, 118, 34}, 0, T(L"Bring back", L"رجّعه"), [i] { layout_apply(i); }, true);
+            iconbtn(id("lx", i), {r.r() - 44, r.cy() - 16, 32, 32}, 0xE711, [i] { layout_drop(i); }, T(L"Remove", L"إزالة"), 11);
+        }
+        field(id("ln"), {x, y, w - 176, 42}, spot, T(L"Name: work, games...", L"الاسم: شغل، ألعاب..."), 0xE70F);
+        button(id("ls"), {x + w - 168, y, 168, 42}, 0xE74E, T(L"Save as it is now", L"احفظ الوضع هسا"), [this] { spot.enter(); }, true), y += 50;
+        text(T(L"Put your windows where you like them on all screens, then save.", L"رتّب نوافذك على كل الشاشات زي ما بدك، وبعدها احفظ."), {x + 4, y, w, 22}, 12.5f, th.dim), y += 26;
+        past_rows(*this, *this);
         groups_rows(*this, *this);
         head(L"Alt+Tab");
         sw(T(L"In the look of Barq", L"بشكل برق"), T(L"With live pictures. While playing, the one of Windows stays.", L"مع صور حيّة. ووقت اللعب بيضل تبع الويندوز."), "keys.tabs", false);
         head(T(L"Always in front", L"فوق الكل"));
         sw(T(L"Keys", L"اختصارات"), T(L"Ctrl+Alt+P: the window stays in front. Ctrl+Alt+L: see-through, more each time.", L"Ctrl+Alt+P: النافذة بتضل فوق الكل. وCtrl+Alt+L: بتصير شفافة، وكل كبسة أكثر."), "top.key", true);
         text(T(L"Also with a right click on a program in the dock.", L"وكمان من كليك يمين على البرنامج بالدوك."), {x + 4, y, w, 22}, 12.5f, th.dim), y += 28;
-        head(T(L"Corners of the main screen", L"زوايا الشاشة الرئيسية"));
-        const vector<std::pair<wstring, wstring>> o{{L"none", T(L"Nothing", L"ولا إشي")}, {L"windows", T(L"All windows", L"كل النوافذ")}, {L"desktop", T(L"Desktop", L"سطح المكتب")}, {L"start", T(L"Start", L"ابدأ")}, {L"quick", T(L"Quick settings", L"إعدادات سريعة")},
-            {L"home", T(L"Home", L"اللوحة الرئيسية")}, {L"clip", T(L"Clipboard", L"الحافظة")}, {L"shelf", T(L"Shelf", L"الرف")}, {L"calm", T(L"Calm screen", L"شاشة الهدوء")}, {L"hide", T(L"Hide everything", L"إخفاء كل إشي")}, {L"lock", T(L"Lock", L"قفل")}};
-        const wchar_t* cn[] = {T(L"Top left", L"فوق شمال"), T(L"Top right", L"فوق يمين"), T(L"Bottom left", L"تحت شمال"), T(L"Bottom right", L"تحت يمين")};
-        for (int i = 0; i < 4; ++i) turn(cn[i], L"", corner_keys[i], cfg.s(corner_keys[i], L"none"), o);
-        head(T(L"Dim the other screens", L"تعتيم الشاشات الثانية"));
-        sw(T(L"Only the screen in use stays bright", L"بس الشاشة اللي بتستعملها بتضل مضوية"), T(L"It follows you from screen to screen", L"وبتلحقك من شاشة لشاشة"), "dim.on", false);
-        num(T(L"How dark", L"قديش عتمة"), L"", "dim.much", .1f, .95f, .6f, L"%.0f%%", .05f, 100);
-        sw(T(L"Key: Ctrl+Alt+D", L"اختصار: Ctrl+Alt+D"), L"", "dim.key", true);
-        across_rows(*this, *this);
         head(T(L"Hide everything at once", L"إخفاء سريع"));
         sw(T(L"Key: Ctrl+Alt+H", L"اختصار: Ctrl+Alt+H"), T(L"All windows go away. Once more brings them back.", L"كل النوافذ بتختفي. وكمان مرة بترجع."), "hide.key", true);
         sw(T(L"Mute the sound as well", L"واكتم الصوت كمان"), L"", "hide.mute", true);
         sw(T(L"Pause what plays", L"ووقّف اللي شغّال"), L"", "hide.pause", true);
-        lock_rows(*this, *this);
-    }
-    void p_calm() {
-        title(T(L"Calm screen", L"شاشة الهدوء"), T(L"While you are away: a blurred wallpaper, the time and what is playing.", L"لما تبعد: خلفية مبلورة، الساعة، واللي شغّال."));
-        sw(T(L"Calm screen", L"شاشة الهدوء"), T(L"Never during films, calls and games", L"ما بتطلع وقت الأفلام والمكالمات والألعاب"), "calm.on", true);
-        num(T(L"After", L"بعد"), T(L"Minutes without mouse and keyboard", L"دقائق بدون ماوس وكيبورد"), "calm.min", 1, 60, 5, L"%.0f", 1);
-        sw(T(L"Clock on the main screen only", L"الساعة على الشاشة الرئيسية بس"), T(L"The others are just blurred", L"الباقي بس بلور"), "calm.main", true);
-        button(id("calmnow"), {x, y + 6, 170, 38}, 0xE7F8, T(L"Try it now", L"جرّبها هسا"), [] { cfg.v["calm.now"] = L"1"; }, true), y += 56;
-        oled_rows(*this, *this);
     }
     void p_over() {
         title(T(L"Games", L"الألعاب"), T(L"Barq steps back while you play, and can show the load on top.", L"برق بيهدّي حاله وأنت بتلعب، وبيقدر يعرضلك الاستهلاك فوق اللعبة."));
         sw(T(L"Play mode", L"وضع اللعب"), T(L"While a game is in front, Barq updates only every ten seconds", L"طول ما اللعبة قدامك، برق بيحدّث حاله كل عشر ثواني بس"), "game.on", true);
+        sw(T(L"Games fill the whole screen", L"الألعاب بتعبّي الشاشة كلها"), T(L"A borderless game that opens beside the corner or too small gets all of it, and the bar gives way", L"لعبة بوردرلس فتحت مزاحة أو أصغر شوي بتاخذ الشاشة كلها، والبار بيختفي"), "bar.games", true);
         sw(T(L"Write down how long I play", L"سجّل كم بلعب"), T(L"In your settings folder only", L"بمجلد إعداداتك بس"), "game.log", true);
         if (cfg.b("game.log", true)) sw(T(L"Tell me afterwards", L"احكيلي بعد ما أخلص"), T(L"From five minutes on", L"إذا لعبت أكثر من خمس دقايق"), "game.say", true);
         plays_rows(*this, *this);
@@ -1144,7 +1071,7 @@ struct Settings : Window, Rows {
     }
     void p_clean() {
         if (junk.empty() && !junk_busy && !demo && !gathering) junk_scan();
-        title(T(L"Cleaner", L"التنظيف"), T(L"Only things programs build again by themselves. Nothing goes before you say so.", L"بس الأشياء اللي البرامج بتعيد بناءها لحالها. وما بينحذف إشي قبل ما توافق."));
+        title(T(L"Cleaning and programs", L"التنظيف والبرامج"), T(L"Only things programs build again by themselves. Nothing goes before you say so.", L"بس الأشياء اللي البرامج بتعيد بناءها لحالها. وما بينحذف إشي قبل ما توافق."));
         for (auto& d : stats.disks) {
             if (d.letter != L'C') continue;
             Rc r{x, y, w, 74};
@@ -1171,7 +1098,13 @@ struct Settings : Window, Rows {
         y += 52;
         open_row(T(L"Updates of programs", L"تحديث البرامج"), T(L"What has a newer version, through winget of Microsoft. Only what you choose is updated.", L"شو إله إصدار أجدد، عن طريق winget من مايكروسوفت. وبيتحدّث بس اللي بتختاره."), 0xE895, L"updates");
         leave_rows(*this, *this);
-        disk_rows();
+        head(T(L"Task Manager", L"مدير المهام"));
+        sw(T(L"The one of Barq", L"تبع برق"), T(L"From the processor and memory in the bar, and from every menu", L"من المعالج والرام اللي بالبار، ومن كل القوائم"), "tasks.own", true);
+        if (cfg.b("tasks.own", true)) {
+            sw(T(L"Also with Ctrl+Shift+Esc", L"وكمان مع Ctrl+Shift+Esc"), T(L"In place of the one of Windows. That one stays in Ctrl+Alt+Del.", L"بدل تبع ويندوز. وهداك بيضل موجود بـ Ctrl+Alt+Del"), "keys.tasks", true);
+            button(id("topen"), {x, y + 4, 170, 38}, 0xE9D9, T(L"Open it", L"افتحه"), [] { tasks_open(); }, true), y += 54;
+        }
+        heavy_rows(*this, *this);
     }
     void p_light() {
         title(T(L"Quieter Windows", L"تخفيف الويندوز"), T(L"The value from before is written down, so each switch goes back exactly.", L"القيمة القديمة بتنحفظ أول، فكل مفتاح بيرجع زي ما كان بالضبط."));
@@ -1208,6 +1141,91 @@ struct Settings : Window, Rows {
         }
         text(T(L"A shield means it is there for all users, so Windows asks for an administrator.", L"الدرع يعني إنه لكل المستخدمين، فالويندوز بيطلب صلاحية مسؤول."), {x + 4, y, w, 24}, 12.5f, th.dim), y += 30;
     }
+    void calm_rows() {
+        head(T(L"Calm screen", L"شاشة الهدوء"));
+        sw(T(L"Calm screen", L"شاشة الهدوء"), T(L"Never during films, calls and games", L"ما بتطلع وقت الأفلام والمكالمات والألعاب"), "calm.on", true);
+        num(T(L"After", L"بعد"), T(L"Minutes without mouse and keyboard", L"دقائق بدون ماوس وكيبورد"), "calm.min", 1, 60, 5, L"%.0f", 1);
+        sw(T(L"Clock on the main screen only", L"الساعة على الشاشة الرئيسية بس"), T(L"The others are just blurred", L"الباقي بس بلور"), "calm.main", true);
+        button(id("calmnow"), {x, y + 6, 170, 38}, 0xE7F8, T(L"Try it now", L"جرّبها هسا"), [] { cfg.v["calm.now"] = L"1"; }, true), y += 56;
+        oled_rows(*this, *this);
+    }
+    void p_screens() {
+        title(T(L"Screens", L"الشاشات"), T(L"Mouse, corners and light of all your screens, and what they show when nobody uses them.", L"الماوس والزوايا والإضاءة لكل شاشاتك، وشو بتعرض لما ما حدا يستعملها."));
+        across_rows(*this, *this);
+        head(T(L"Dim the other screens", L"تعتيم الشاشات الثانية"));
+        sw(T(L"Only the screen in use stays bright", L"بس الشاشة اللي بتستعملها بتضل مضوية"), T(L"It follows you from screen to screen", L"وبتلحقك من شاشة لشاشة"), "dim.on", false);
+        num(T(L"How dark", L"قديش عتمة"), L"", "dim.much", .1f, .95f, .6f, L"%.0f%%", .05f, 100);
+        sw(T(L"Key: Ctrl+Alt+D", L"اختصار: Ctrl+Alt+D"), L"", "dim.key", true);
+        head(T(L"Corners of the main screen", L"زوايا الشاشة الرئيسية"));
+        const vector<std::pair<wstring, wstring>> o{{L"none", T(L"Nothing", L"ولا إشي")}, {L"windows", T(L"All windows", L"كل النوافذ")}, {L"desktop", T(L"Desktop", L"سطح المكتب")}, {L"start", T(L"Start", L"ابدأ")}, {L"quick", T(L"Quick settings", L"إعدادات سريعة")},
+            {L"home", T(L"Home", L"اللوحة الرئيسية")}, {L"clip", T(L"Clipboard", L"الحافظة")}, {L"shelf", T(L"Shelf", L"الرف")}, {L"calm", T(L"Calm screen", L"شاشة الهدوء")}, {L"hide", T(L"Hide everything", L"إخفاء كل إشي")}, {L"lock", T(L"Lock", L"قفل")}};
+        const wchar_t* cn[] = {T(L"Top left", L"فوق شمال"), T(L"Top right", L"فوق يمين"), T(L"Bottom left", L"تحت شمال"), T(L"Bottom right", L"تحت يمين")};
+        for (int i = 0; i < 4; ++i) turn(cn[i], L"", corner_keys[i], cfg.s(corner_keys[i], L"none"), o);
+        side_rows(*this, *this);
+        head(T(L"Night light", L"ضو الليل"));
+        sw(T(L"Warmer colours in the evening", L"ألوان أدفى المسا"), T(L"From Maghrib on, slowly. Switch the night light of Windows off.", L"من المغرب، شوي شوي. وطفّي الإضاءة الليلية تبعت ويندوز."), "night.on", false);
+        num(T(L"How warm", L"قديش دافي"), L"", "night.k", .1f, 1, .5f, L"%.0f %%", .05f, 100);
+        if (cfg.b("night.on", false)) {
+            pick(T(L"Until", L"لحد"), L"", "night.end", L"fajr", {{L"fajr", T(L"Fajr", L"الفجر")}, {L"rise", T(L"Sunrise", L"الشروق")}}, 220);
+            num(T(L"How slowly", L"على مهل"), T(L"Minutes from the one to the other", L"كم دقيقة لحد ما يكمل"), "night.slow", 5, 120, 45, L"%.0f", 5);
+            sw(T(L"Off while a game runs", L"مطفي وقت اللعب"), L"", "night.game", true);
+        }
+        button(id("ntry"), {x, y + 4, 230, 38}, 0xE706, T(L"See it for five seconds", L"شوفه خمس ثواني"), [] { night_try(); }), y += 50;
+        calm_rows();
+    }
+    void p_days() {
+        title(T(L"Adhkar and occasions", L"الأذكار والمناسبات"), T(L"Remembrance, the daily portion, the Hijri date and the days that are coming.", L"الأذكار ووِرد القرآن والتاريخ الهجري والمناسبات الجاية."));
+        head(T(L"Morning and evening adhkar", L"أذكار الصباح والمساء"));
+        sw(T(L"A card at their time", L"كرت بوقتهم"), T(L"Click to count. It goes away when you are through.", L"اكبس عشان تعد. وبيختفي لما تخلص."), "adhkar.on", false);
+        if (cfg.b("adhkar.on", false)) {
+            sw(T(L"In the morning", L"الصبح"), T(L"After Fajr, until Dhuhr", L"بعد الفجر، لحد الظهر"), "adhkar.am", true);
+            if (cfg.b("adhkar.am", true)) num(T(L"After Fajr", L"بعد الفجر"), T(L"Minutes", L"دقايق"), "adhkar.am.after", 0, 120, 20, L"%.0f", 5);
+            sw(T(L"In the evening", L"المسا"), T(L"After Asr, until Isha", L"بعد العصر، لحد العشاء"), "adhkar.pm", true);
+            if (cfg.b("adhkar.pm", true)) num(T(L"After Asr", L"بعد العصر"), T(L"Minutes", L"دقايق"), "adhkar.pm.after", 0, 120, 20, L"%.0f", 5);
+        }
+        button(id("aop"), {x, y + 4, 230, 38}, 0xE734, T(L"Show the card now", L"شوف الكرت هسا"), [] { adhkar_open(); }), y += 50;
+        head(T(L"Remembrance and beads", L"الأذكار والمسبحة"));
+        num(T(L"A new one every", L"ذكر جديد كل"), T(L"Minutes", L"دقايق"), "zikr.min", 1, 60, 10, L"%.0f", 1);
+        pick(T(L"Beads", L"المسبحة"), L"", "zikr.mode", L"after", {{L"after", L"33 · 33 · 34"}, {L"free", T(L"Up to 100", L"لحد 100")}}, 240);
+        auto z = cfg.list("zikr.mine", L"", L'|');
+        for (size_t i = 0; i < z.size(); ++i) drop_row(id("zx", i), z[i], L"", 0xE734, [z, i]() mutable { z.erase(z.begin() + i), cfg.setlist("zikr.mine", z, L'|'); });
+        field(id("zo"), {x, y, w - 126, 42}, own, T(L"Words of your own", L"ذكر أو دعاء من عندك"), 0xE710);
+        button(id("za"), {x + w - 118, y, 118, 42}, 0, T(L"Add", L"أضف"), [this] { own.enter(); }, true), y += 50;
+        quran_rows();
+        head(T(L"Hijri date", L"التاريخ الهجري"));
+        sw(T(L"Show it", L"إظهاره"), T(L"In the island, the calendar and on the cards", L"بالجزيرة والتقويم والكروت"), "hijri.on", pray_home());
+        num(hijri_text(true).c_str(), T(L"Move it by days if the moon was seen on another day", L"قدّمه أو أخّره يوم حسب رؤية الهلال"), "hijri.shift", -2, 2, 0, L"\u200E%+.0f", 1);
+        head(T(L"Days that are coming", L"المناسبات الجاية"));
+        sw(T(L"Ramadan and both Eids", L"رمضان والعيدين"), L"", "soon.islam", pray_home());
+        occ_more_rows(*this, *this), occ_rows(*this, *this);
+        field(id("dn"), {x, y, w - 300, 42}, day_name, T(L"Exam, trip, birthday", L"امتحان، سفرة، عيد ميلاد"), 0xE710);
+        field(id("dd"), {x + w - 292, y, 166, 42}, day_date, T(L"day/month/year", L"يوم/شهر/سنة"));
+        button(id("da"), {x + w - 118, y, 118, 42}, 0, T(L"Add", L"أضف"), [this] { add_day(); }, true), y += 48;
+        if (bad_date) text(T(L"Write the date like 25/6/2027", L"اكتب التاريخ مثل 25/6/2027"), {x + 4, y, w, 22}, 12.5f, rgb(0xff6b6b)), y += 26;
+    }
+    void p_files() {
+        title(T(L"Files and disks", L"الملفات والأقراص"), T(L"Looking into them, tidying, and what takes up the room.", L"تشوف الملفات وترتبها، وتعرف شو ماخذ المساحة."));
+        file_rows(), disk_rows();
+    }
+    void p_safe() {
+        title(T(L"Privacy and safety", L"الخصوصية والأمان"), T(L"Who listens, who goes online, what is locked, and a copy of your settings.", L"مين بيسمع، ومين بيفوت عالنت، وشو مقفول، ونسخة من إعداداتك."));
+        uses_rows(*this, *this);
+        head(T(L"Microphone", L"المايك"));
+        sw(T(L"Mute it from anywhere", L"كتم المايك من أي مكان"), T(L"Ctrl+Alt+M, or the button in the quick settings. It holds for every program.", L"Ctrl+Alt+M، أو الزر بالإعدادات السريعة. وبينكتم عن كل البرامج."), "mic.on", true);
+        if (cfg.b("mic.on", true)) sw(T(L"Red sign in the island", L"إشارة حمرا بالجزيرة"), T(L"As long as nobody can hear you", L"طول ما المايك مكتوم"), "mic.isl", true);
+        online_rows(*this, *this), check_rows(*this, *this), lock_rows(*this, *this), arc_rows(*this, *this);
+    }
+    void p_devices() {
+        title(T(L"Phone and devices", L"التلفون والأجهزة"), T(L"Your phone as a remote, files to another PC, headphones and batteries.", L"تلفونك كريموت، وملفات لجهاز ثاني، والسماعات والبطاريات."));
+        remote_rows(*this, *this), send_rows(*this, *this);
+        outs_rows(*this, *this);
+        sw(T(L"Volume of each program", L"صوت لكل برنامج"), T(L"In the quick settings", L"بالإعدادات السريعة"), "quick.apps", true);
+        head(T(L"Batteries", L"البطاريات"));
+        sw(T(L"Headphones, mouse, keyboard", L"السماعة والماوس والكيبورد"), T(L"Bluetooth devices that tell Windows their charge", L"أجهزة البلوتوث اللي بتعطي نسبة شحنها لويندوز"), "bat.on", true);
+        num(T(L"Tell me at", L"نبّهني عند"), T(L"0: never", L"0: بدون تنبيه"), "bat.low", 0, 50, 20, L"%.0f%%", 5);
+        for (auto& b : bats) { Rc r = row(b.name, L"", 46, 90, b.icon); text(fmt(L"%d%%", b.pct), {r.r() - 90, r.y, 72, r.h - 1}, 15, th.accent, RIGHT, 700); }
+        if (bats.empty()) text(T(L"No connected device reports its charge right now.", L"ما في جهاز موصول بيعطي نسبة شحنه هسا."), {x + 4, y, w, 24}, 12.5f, th.dim), y += 30;
+    }
     void p_about() {
         title(L"Barq  برق", T(L"Fast as lightning, light as air. Version " BARQ_VERSION, L"سريع زي البرق وخفيف زي الهوا. الإصدار " BARQ_VERSION));
         PROCESS_MEMORY_COUNTERS_EX m{sizeof m};
@@ -1232,7 +1250,6 @@ struct Settings : Window, Rows {
             r = row(fmt(T(L"The one before: %s", L"اللي قبله: %s"), b.c_str()), T(L"Still here, if the new one does not suit you", L"لسا موجود، إذا الجديد ما عجبك"), 58, 170, 0xE7A7);
             button(id("undo"), {r.r() - 156, r.cy() - 18, 144, 36}, 0, T(L"Go back to it", L"ارجع عليه"), [] { update_undo(); });
         }
-        arc_rows(*this, *this);
         y += 8;
         button(id("reset"), {x, y, 260, 40}, 0xE7A7, sure ? T(L"Really start over?", L"أكيد بدك ترجّع كل إشي؟") : T(L"All settings back to default", L"رجّع كل الإعدادات للأصل"), [this] { if (!sure) { sure = 1; return; } sure = 0, cfg.erase(""), pins_load(), shell_update(true); });
         button(id("fold"), {x + 270, y, 190, 40}, 0xE8B7, T(L"Settings folder", L"مجلد الإعدادات"), [] { run(L"explorer.exe", L"\"" + data_dir() + L"\""); });
@@ -1243,9 +1260,11 @@ struct Settings : Window, Rows {
 
     struct P { const wchar_t *k, *n; wchar_t i; };
     static vector<P> pages() {
-        return {{L"look", T(L"Look", L"المظهر"), 0xE790}, {L"bar", T(L"Bar", L"البار"), 0xE700}, {L"dock", T(L"Dock", L"الدوك"), 0xE90E}, {L"island", T(L"Island", L"الجزيرة"), 0xE7F4}, {L"panels", T(L"Panels and weather", L"اللوحات والطقس"), 0xE71D},
-            {L"wall", T(L"Wallpapers", L"الخلفيات"), 0xEB9F}, {L"pets", T(L"Characters", L"الشخصيات"), 0xED54}, {L"cards", T(L"Desktop cards", L"كروت سطح المكتب"), 0xF0E2}, {L"wins", T(L"Windows", L"النوافذ"), 0xE737}, {L"glass", T(L"Window glass", L"زجاج النوافذ"), 0xE727}, {L"calm", T(L"Calm screen", L"شاشة الهدوء"), 0xE708}, {L"pray", T(L"Prayer and days", L"الصلاة والمناسبات"), 0xE787}, {L"", L"", 0},
-            {L"day", T(L"Your day", L"يومك"), 0xE787}, {L"tools", T(L"Quick tools", L"الأدوات السريعة"), 0xE90F}, {L"clean", T(L"Cleaner", L"التنظيف"), 0xEA99}, {L"modes", T(L"Modes and screen time", L"الأوضاع ووقت الشاشة"), 0xE821}, {L"light", T(L"Quieter Windows", L"تخفيف الويندوز"), 0xEA18}, {L"startup", T(L"Startup", L"بدء التشغيل"), 0xE7B5}, {L"over", T(L"Games", L"الألعاب"), 0xE7FC}, {L"", L"", 0}, {L"about", T(L"About Barq", L"عن برق"), 0xE946}};
+        return {{L"look", T(L"Look", L"المظهر"), 0xE790}, {L"bar", T(L"Bar", L"البار"), 0xE700}, {L"dock", T(L"Dock", L"الدوك"), 0xE90E}, {L"island", T(L"Island", L"الجزيرة"), 0xE7F4}, {L"panels", T(L"Start, keys and weather", L"ستارت والأزرار والطقس"), 0xE71D},
+            {L"wall", T(L"Wallpapers", L"الخلفيات"), 0xEB9F}, {L"pets", T(L"Characters", L"الشخصيات"), 0xED54}, {L"cards", T(L"Desktop cards", L"كروت سطح المكتب"), 0xF0E2}, {L"wins", T(L"Windows", L"النوافذ"), 0xE737}, {L"screens", T(L"Screens", L"الشاشات"), 0xE977}, {L"", L"", 0},
+            {L"pray", T(L"Prayer and Ramadan", L"الصلاة ورمضان"), 0xE708}, {L"days", T(L"Adhkar and occasions", L"الأذكار والمناسبات"), 0xE734}, {L"day", T(L"Your day", L"يومك"), 0xE787}, {L"modes", T(L"Modes and screen time", L"الأوضاع ووقت الشاشة"), 0xE821}, {L"over", T(L"Games", L"الألعاب"), 0xE7FC}, {L"", L"", 0},
+            {L"shots", T(L"Screenshots", L"لقطات وتسجيل"), 0xE722}, {L"files", T(L"Files and disks", L"الملفات والأقراص"), 0xE8B7}, {L"devices", T(L"Phone and devices", L"التلفون والأجهزة"), 0xE8EA}, {L"safe", T(L"Privacy and safety", L"الخصوصية والأمان"), 0xE72E},
+            {L"clean", T(L"Cleaning and programs", L"التنظيف والبرامج"), 0xEA99}, {L"startup", T(L"Startup", L"بدء التشغيل"), 0xE7B5}, {L"light", T(L"Quieter Windows", L"تخفيف الويندوز"), 0xEA18}, {L"about", T(L"About Barq", L"عن برق"), 0xE946}};
     }
     void page_now() {
         if (page == L"bar") p_bar();
@@ -1255,13 +1274,16 @@ struct Settings : Window, Rows {
         else if (page == L"wall") p_wall();
         else if (page == L"pets") p_pets();
         else if (page == L"cards") p_cards();
-        else if (page == L"glass") p_glass();
         else if (page == L"wins") p_wins();
-        else if (page == L"calm") p_calm();
+        else if (page == L"screens") p_screens();
         else if (page == L"pray") p_pray();
         else if (page == L"modes") p_modes();
         else if (page == L"day") p_day();
-        else if (page == L"tools") p_tools();
+        else if (page == L"days") p_days();
+        else if (page == L"shots") p_shots();
+        else if (page == L"files") p_files();
+        else if (page == L"devices") p_devices();
+        else if (page == L"safe") p_safe();
         else if (page == L"over") p_over();
         else if (page == L"clean") p_clean();
         else if (page == L"light") p_light();
@@ -1435,7 +1457,7 @@ struct Settings : Window, Rows {
             fill({r.r() - 12, c.y + (c.h - hh) * (at / std::max(1.f, most)), 4, hh}, 2, th.fill2);
         }
     }
-    void go(const wstring& p) { page = p.substr(0, p.find(L':')), scroll = 0, bad_date = bad_pic = false, sure = 0, set_to(id("scroll"), 0), starts.clear(), focus = nullptr, find.put(L""), found.clear(), all.clear(), goal.clear(), touch(); if (p == L"day:match") goal = T(L"Football", L"المباريات"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; if (p.rfind(L"modes:", 0) == 0) { if (p == L"modes:limits") goal = T(L"Time for a program or a game", L"حد وقت لبرنامج أو لعبة"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; else if (p == L"modes:usage") goal = T(L"Screen time", L"وقت الشاشة"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; else mode_go(p.substr(6)); } }
+    void go(const wstring& p) { page = p.substr(0, p.find(L':')), page = page == L"tools" ? L"shots" : page == L"glass" ? L"look" : page == L"calm" ? L"screens" : page /* names of before 0.14 */, scroll = 0, bad_date = bad_pic = false, sure = 0, set_to(id("scroll"), 0), starts.clear(), focus = nullptr, find.put(L""), found.clear(), all.clear(), goal.clear(), touch(); if (p == L"day:match") goal = T(L"Football", L"المباريات"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; if (p.rfind(L"modes:", 0) == 0) { if (p == L"modes:limits") goal = T(L"Time for a program or a game", L"حد وقت لبرنامج أو لعبة"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; else if (p == L"modes:usage") goal = T(L"Screen time", L"وقت الشاشة"), goal_nth = 0, goal_new = true, glow = GetTickCount64() + 2600; else mode_go(p.substr(6)); } }
 };
 static Settings* win = nullptr;
 void Settings::closed() { dead = true, win = nullptr, thumbs.clear(), wall_files.clear(), junk.clear(), junk_freed = 0, themes_drop(); }
@@ -1445,7 +1467,7 @@ void settings_walls() { wall_files.clear(); if (win) thumbs_make(), win->touch()
 void settings_open(const wchar_t* page) {
     if (!win) {
         win = new Settings;
-        win->start(1000, 720, T(L"Barq settings", L"إعدادات برق"));
+        win->start(1000, 760, T(L"Barq settings", L"إعدادات برق"));
     }
     if (*page) win->go(page);
     win->show(true);

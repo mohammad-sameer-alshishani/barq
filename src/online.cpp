@@ -202,7 +202,7 @@ struct OnlineWin : WinFrame {
     void closed() override;
     void paint() override {
         Rc r = frame_();
-        text(!running ? T(L"This is switched off. Settings, Quick tools.", L"هاد مطفي. الإعدادات، الأدوات السريعة.") : T(L"Every program Barq has seen with a connection to the internet, and since when. Only the path and the day are kept.", L"كل برنامج برق شافه متصل بالنت، ومن أي يوم. بينحفظ بس المكان واليوم."), {r.x, r.y - 4, r.w, 40}, 12.5f, th.dim, LEFT, 400, TF_WRAP | TF_TOP);
+        text(!running ? T(L"This is switched off. Settings, Privacy and safety.", L"هاد مطفي. الإعدادات، الخصوصية والأمان.") : T(L"Every program Barq has seen with a connection to the internet, and since when. Only the path and the day are kept.", L"كل برنامج برق شافه متصل بالنت، ومن أي يوم. بينحفظ بس المكان واليوم."), {r.x, r.y - 4, r.w, 40}, 12.5f, th.dim, LEFT, 400, TF_WRAP | TF_TOP);
         vector<const Seen_*> v;
         for (auto& [k, s] : seen) v.push_back(&s);
         std::stable_sort(v.begin(), v.end(), [](auto* a, auto* b) { return a->at > b->at; });

@@ -55,6 +55,8 @@ static void undo() {
 }
 
 // ---------------------------------------------------------------- what hangs on the mouse
+static POINT took;              // where it was taken
+static HMONITOR goal = nullptr; // the screen it would go to if it were let go now
 struct Ghost : Surface {
     static constexpr float GW = 230, GH = 62;
     Ghost() { through = true; }
@@ -64,10 +66,10 @@ struct Ghost : Surface {
         Rc r{GW / 2 - w / 2, 9, w, 44};
         shadow(r, 14 * th.radius, 9, .10f), glass(r, 14 * th.radius, .6f);
         if (away) fill(r, 14 * th.radius, rgb(0xff5252, .28f));
-        else if (carry.in) stroke(r, 14 * th.radius, fade(th.accent, .8f), 1.5f);
+        else if (carry.in || goal) stroke(r, 14 * th.radius, fade(th.accent, .8f), 1.5f);
         Rc g{r.x + 11, r.cy() - 13, 26, 26};
         if (away) glyph(0xE74D, g, 16, rgb(0xff8080));
-        else if (auto* b = carry.app.target.empty() ? nullptr : icon(carry.app.target)) img(b, g);
+        else if (auto* b = !carry.pic.empty() ? icon(carry.pic) : carry.app.target.empty() ? nullptr : icon(carry.app.target)) img(b, g);
         else glyph(carry.ic ? carry.ic : 0xE8FC, g, 16, th.accent);
         text(carry.name, {r.x + 46, r.y, r.w - 56, r.h - 1}, 13, th.text, LEFT, 600);
     }
@@ -95,13 +97,16 @@ static void carry_move(POINT p) {
         if (carry.in && !pin_here(a, m)) a.on = mon_name(m);                                     // from one dock to another
         else if (carry.in && carry.fresh && cfg.b("dock.each", false) && !pinned_in(base.pins, a)) a.on = mon_name(m);
         pins_put(carry.in ? placed(base.pins, a, before, true, app_of) : arranging ? placed(base.pins, carry.app, L"", false, app_of) : base.pins);
-    } else carry.in = !over_window(p);
+    } else if (carry.kind == 3) carry.in = !over_window(p);
+    toss_show(carry, goal = toss_over(carry, p, took));
     if (ghost) ghost->follow(p), ghost->touch();
     shell_arrange();
 }
 static void carry_end(bool keep, POINT p) {
     if (!carry.kind) return;
     Carry c = carry;
+    HMONITOR to = keep ? goal : nullptr;
+    goal = nullptr, toss_show(c, nullptr);
     if (!keep) bar_put(base.l, base.r), pins_put(base.pins);
     carry = {};
     if (keep && c.kind == 3 && c.in) card_add(c.id, &p);
@@ -109,11 +114,14 @@ static void carry_end(bool keep, POINT p) {
     if (arranging && !(now_() == base)) steps.push_back(base);
     if (ghost) ghost->hide();
     shell_arrange();
+    if (to) { if (c.from && c.from->panel) panels_close(); toss(c, to); }
 }
+POINT mouse_of(const Surface& s);
 void carry_begin(Carry c, POINT p) {
     if (carry.kind) return;
+    if (c.from) p = mouse_of(*c.from); // measured the same way as later on
     tip_hide();
-    base = now_(), carry = std::move(c);
+    base = now_(), carry = std::move(c), took = p, goal = nullptr;
     if (!ghost) ghost = new Ghost, ghost->create(true);
     ghost->follow(p), ghost->show();
     if (ghost->h) SetWindowPos(ghost->h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
