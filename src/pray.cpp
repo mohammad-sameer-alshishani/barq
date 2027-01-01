@@ -196,6 +196,7 @@ const wchar_t* pray_name(int n, bool today_) {
 }
 wstring span_text(int sec) { // "1 h 12 min"
     int m = (sec + 59) / 60;
+    if (m >= 60 && m % 60 == 0) return fmt(T(L"%d h", L"%d س"), m / 60);
     return m >= 60 ? fmt(T(L"%d h %d min", L"%d س %d د"), m / 60, m % 60) : fmt(T(L"%d min", L"%d د"), m);
 }
 wstring left_text(int sec) { return T(L"in ", L"بعد ") + span_text(sec); }

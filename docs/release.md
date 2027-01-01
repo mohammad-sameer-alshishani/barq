@@ -1,3 +1,23 @@
+## 0.13.0
+
+**New**
+- Open windows in Start: type a word of a window's title and go to it, on any screen.
+- Drop a file onto a program in the dock and it opens with that program.
+- Every screen its own programs: pins for one dock only, if you like. Settings, Dock.
+- Long screenshot: choose the part that scrolls, and Barq turns the wheel and makes one picture of the whole page. It does not work in every program.
+- Record once, do it again: your clicks and typing, repeated with one shortcut, faster or several times if you like. Kept encrypted on your PC. Any touch of the mouse ends it, and it stays off in games.
+- More parts for the board on an empty screen: photos, a calendar, the state of the PC, a note, and football.
+- A wallpaper with the weather outside: it rains, snows, gets foggy or clears up when it does so where you are.
+- A daily time limit for a program or for all games. It reminds you five minutes before and when the time is over, and never closes anything.
+- Your month and your year: hours, the longest day, most used and most played, focus, and a picture to share. It needs screen time switched on.
+- Football: the matches of your teams and leagues, a note for a goal, and the score in the island while they play. Nothing is asked until you choose a team or a league.
+- Why does it start slowly? Barq measures each start of the PC, shows which programs were busy, and lets you switch them off right there.
+
+**Fixed**
+- Arabic notes in the island that held an English name or ended with a mark were put together in the wrong order.
+
+**11 إضافة:** البحث بقائمة ابدأ بيلاقي النوافذ المفتوحة، رمي ملف على برنامج بالدوك، دوك لكل شاشة ببرامجها، لقطة شاشة طويلة بتنزل لحالها، سجّل كبساتك وعيدها باختصار، أجزاء جديدة للوحة، خلفية زي الطقس برّا، حد وقت لبرنامج أو للألعاب، ملخص شهرك وسنتك كصورة، المباريات والنتيجة بالجزيرة، وليش الإقلاع بطيء. وتصلّح ترتيب الكلام بإشعارات الجزيرة لما يكون فيها اسم إنجليزي.
+
 ## 0.12.0
 
 **New**

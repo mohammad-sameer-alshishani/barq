@@ -143,7 +143,7 @@ static wstring word_of(const Match& m) {
     if (m.word == L"off") return T(L"Not played", L"تأجلت");
     if (m.state == 2) return m.word == L"FT-Pens" || m.h.pens >= 0 ? T(L"After penalties", L"بضربات الترجيح") : m.word == L"AET" ? T(L"After extra time", L"بعد الأشواط الإضافية") : T(L"Over", L"انتهت");
     if (m.word == L"HT") return T(L"Half time", L"بين الشوطين");
-    return m.word.empty() ? T(L"Now", L"هسا") : L"\u200E" + m.word;
+    return m.word.empty() ? T(L"Now", L"هسا") : L"\u2066" + m.word + L"\u2069";
 }
 static wstring score_of(const Match& m) { return ar ? fmt(L"%d - %d", m.a.score, m.h.score) : fmt(L"%d - %d", m.h.score, m.a.score); } // written beside the names, from left to right
 static wstring line_of(const Match& m) { // "Real Madrid 2 - 1 Barcelona"
@@ -260,6 +260,7 @@ static void shirt(Surface& u, float cx, float cy, float r, const Side& s, int al
     if (th.light ? lum > .85f : lum < .1f) u.stroke(q, r, fade(th.text, .3f), 1);
     wstring n = team_name(s);
     if (ar && n.rfind(L"ال", 0) == 0 && n.size() > 4) n = n.substr(2);
+    if (!ar && n.rfind(L"Al ", 0) == 0) n = n.substr(3);
     u.text(n.substr(0, 1), {q.x, q.y, q.w, q.h - 1}, r * .95f, lum > .55f ? rgb(0x14161c) : rgb(0xffffff), CENTER, 750);
     (void)align;
 }

@@ -664,6 +664,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             auto px = pic_pixels(w, h, [&](Pic& p) { scene_still(p, k.id, w, h); });
             save_shot(d + k.id + (up ? L"-up.png" : L".png"), {}, w, h, &px);
         }
+        for (int c : {0, 2, 3, 45, 65, 75, 95}) { auto px = pic_pixels(960, 540, [&](Pic& p) { scene_still(p, fmt(L"weather:%d", c), 960, 540); }); save_shot(d + fmt(L"w%d.png", c), {}, 960, 540, &px); }
         const int H = 12 + 188 * (int)pet_kinds.size();
         auto px = pic_pixels(1500, H, [&](Pic& p) {
             p.rect({0, 0, 1500, (float)H}, rgb(0x4a5a78));

@@ -678,6 +678,7 @@ struct Valley : Scene {
         return l;
     }
     virtual float cover() const { return 0; }  // how much of the sky is behind clouds
+    virtual bool drawn() const { return true; } // has clouds that stand still
     virtual void shade(Light&) const {}
     virtual void sky_more(Pic&, const Light&) {} // behind the hills, and in front of everything
     virtual void front(Pic&, const Light&) {}
@@ -749,7 +750,7 @@ struct Valley : Scene {
             P2 s = arc(std::clamp(q, 0.f, 1.f));
             p.glow(s.x, s.y, 260 * k, rgb(0xcfd8ff, .28f * night)), p.ell(s.x, s.y, 36 * k, 36 * k, rgb(0xf2f0dc, night)), p.ell(s.x - 11 * k, s.y - 8 * k, 8 * k, 7 * k, rgb(0xd6d3bd, night)), p.ell(s.x + 13 * k, s.y + 10 * k, 10 * k, 9 * k, rgb(0xd6d3bd, night));
         }
-        for (int i = 0; i < 6; ++i) { // clouds
+        if (drawn()) for (int i = 0; i < 6; ++i) { // clouds
             float x = rnd(0, W), y = rnd(.08f, .4f) * H, s = rnd(.7f, 1.5f) * k;
             Col c = mix(mix(rgb(0xffffff), l.low, .35f), l.top, night * .8f);
             for (int j = 0; j < 5; ++j) p.ell(x + (j - 2) * 44 * s, y - (2 - std::abs(j - 2)) * 13 * s, (46 - std::abs(j - 2) * 7) * s, (25 - std::abs(j - 2) * 4) * s, fade(c, .30f));
@@ -806,6 +807,7 @@ struct Weather_ : Valley { // Barq writes what it is like into "live.sky", "61:1
         if (!rain()) return 0;
         return code <= 55 ? 26 : code == 61 || code == 80 || code == 66 ? 42 : DROPS;
     }
+    bool drawn() const override { return false; }
     float cover() const override { return rain() || snow() || fog() || code == 3 ? 1.f : code == 2 ? .45f : 0.f; }
     void shade(Light& l) const override {
         float g = thunder() ? .78f : rain() ? .62f : snow() ? .5f : fog() ? .7f : code == 3 ? .45f : 0;
@@ -884,25 +886,33 @@ struct Weather_ : Valley { // Barq writes what it is like into "live.sky", "61:1
         C& a = c[b.n - 100];
         bool dark = rain();
         Col base = mix(mix(rgb(dark ? 0x8a93a3 : 0xffffff), l.low, .3f), l.top, night * .75f);
-        for (int j = 0; j < 5; ++j) { float u = (float)std::abs(j - 2); p.ell(a.x + (j - 2) * 48 * a.s, a.y - (2 - u) * 13 * a.s, (50 - u * 8) * a.s, (30 - u * 5) * a.s, fade(base, dark ? .5f : .42f)); }
+        static const float bx[] = {-82, -34, 24, 78}, by[] = {2, -18, -10, 4}, br[] = {30, 40, 36, 28}; // one colour and a lighter top, as everything else here
+        auto form = [&](float dy, float k2, Col c) { for (int j = 0; j < 4; ++j) p.ell(a.x + bx[j] * a.s, a.y + (by[j] + dy) * a.s, br[j] * 1.35f * k2 * a.s, br[j] * .86f * k2 * a.s, c); };
+        p.ell(a.x, a.y + 12 * a.s, 118 * a.s, 23 * a.s, base), form(0, 1, base), form(-7, .74f, mix(base, rgb(0xffffff), dark ? .07f : .35f * (1 - night)));
     }
     void sky_more(Pic& p, const Light& l) override { // a closed sky
         if (cover() < .9f || fog()) return;
         float night = 1 - std::min(1.f, l.light * 2.4f);
-        for (int i = 0; i < 26; ++i) {
-            float x = rnd(-.05f, 1.05f) * W, y = rnd(-.02f, .3f) * H, s = rnd(1.5f, 3.2f) * k;
-            Col c = mix(mix(rgb(thunder() ? 0x4c5364 : rain() ? 0x7b8494 : 0xd5dbe4), l.low, .35f), l.top, night * .7f);
-            for (int j = 0; j < 4; ++j) p.ell(x + (j - 1.5f) * 52 * s, y - (j % 3) * 9 * s, 62 * s, 27 * s, fade(c, .17f));
+        for (int n = 0; n < 3; ++n) { // three ceilings, each a little lower and lighter than the one before it
+            Col c = mix(mix(mix(rgb(thunder() ? 0x3f4658 : rain() ? 0x6d7687 : 0xbfc7d2), l.low, .18f + .16f * (2 - n)), rgb(0xffffff), .03f), l.top, night * .7f);
+            float low = H * (.27f - .08f * n);
+            p.rect({0, 0, W, low}, c);
+            for (float x = -60 * k; x < W + 60 * k;) { float s = rnd(70, 150) * k; p.ell(x, low + rnd(-12, 8) * k, s, s * rnd(.26f, .4f), c), x += s * rnd(.9f, 1.4f); }
         }
     }
     void front(Pic& p, const Light& l) override {
         if (snow()) { // it has been lying there for a while
-            p.rect({0, H * .6f, W, H * .4f}, fade(mix(rgb(0xf4f8ff), l.tint, .3f), .2f));
+            Col c = mix(rgb(0xf4f8ff), l.tint, .3f);
+            p.sky({0, floorf(H * .5f), W, floorf(H * .7f) - floorf(H * .5f)}, fade(c, 0), fade(c, .55f)), p.rect({0, floorf(H * .7f), W, H}, fade(c, .55f));
             vector<P2> v{{-20, H + 20}, {-20, H * .95f}};
             for (int i = 0; i <= 8; ++i) v.push_back({W * i / 8, H * (.955f + rnd(-.01f, .01f))});
             v.push_back({W + 20, H + 20}), p.shape(v, mix(rgb(0xf6faff), l.tint, .35f));
         }
-        if (fog()) for (int i = 0; i < 16; ++i) { float y = H * (.34f + .045f * i); p.ell(W * rnd(0, 1), y, W * rnd(.4f, .7f), H * .07f, fade(mix(rgb(0xe6ebf0), l.tint, .4f), .2f)); }
+        if (fog()) {
+            Col c = mix(rgb(0xe6ebf0), l.tint, .4f);
+            const float at[] = {.1f, .42f, .6f, .7f, .8f, 1}, a[] = {0, .62f, .45f, .6f, .38f, .2f}; // banks of it
+            for (int i = 0; i < 5; ++i) p.sky({0, floorf(H * at[i]), W, floorf(H * at[i + 1]) - floorf(H * at[i])}, fade(c, a[i]), fade(c, a[i + 1]));
+        }
         if (rain()) p.rect({0, H * .5f, W, H * .5f}, fade(mix(rgb(0x6a7688), l.tint, .3f), .13f));
     }
 };

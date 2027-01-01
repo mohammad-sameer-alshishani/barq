@@ -282,7 +282,7 @@ struct Settings : Window, Rows {
         sw(T(L"Preview windows", L"معاينة النوافذ"), T(L"Live pictures when you point at a program", L"صورة حية لما توقف على البرنامج"), "dock.peek", true);
         sw(T(L"End task", L"إنهاء المهمة (End task)"), T(L"In the menu of a right click on an open program. It ends at once, and what is not saved is lost.", L"بقائمة الكليك اليمين على برنامج مفتوح. بيسكّر فوراً، واللي مش محفوظ بيروح."), "dock.end", true);
         sw(T(L"Files onto a program", L"ملف على أيقونة برنامج"), T(L"Drag a file onto a program in the dock, and it opens with it", L"اسحب ملف فوق برنامج بالدوك وبيفتح فيه"), "dock.drop", true);
-        if (screens_all().size() > 1 || demo) sw(T(L"Every screen its own programs", L"كل شاشة إلها برامجها"), T(L"What you pin or take away changes only the dock of that screen. Programs can also be dragged from one dock to the other while arranging.", L"اللي بتثبّته أو بتشيله بيتغير بدوك هالشاشة بس. وبالتعديل بالسحب بتنقل برنامج من دوك لدوك."), "dock.each", false);
+        if (screens_all().size() > 1 || demo) sw(T(L"Every screen its own programs", L"كل شاشة إلها برامجها"), T(L"Pinning changes only the dock of that screen. While arranging, drag from one dock to another.", L"التثبيت والشيل بيغيّر دوك هالشاشة بس. وبالتعديل بالسحب بتنقل من دوك لدوك."), "dock.each", false);
         sw(T(L"Last files of a program", L"آخر ملفات البرنامج"), T(L"In the same menu. Windows keeps this list, Barq only asks for it at the click. Not every program tells Windows.", L"بنفس القائمة. ويندوز هو اللي حافظها، وبرق بيسأله وقت الكبسة بس. ومش كل البرامج بتسجّل ملفاتها."), "dock.late", true);
         sw(T(L"Start button", L"زر ابدأ"), L"", "dock.start", true);
         sw(T(L"Recycle Bin", L"سلة المحذوفات"), L"", "dock.bin", true);

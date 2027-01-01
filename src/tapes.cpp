@@ -124,15 +124,19 @@ static bool password_here() { // the old kind of fields says so; those of a brow
     GetClassNameW(g.hwndFocus, c, 32);
     return !_wcsicmp(c, L"Edit") && (GetWindowLongW(g.hwndFocus, GWL_STYLE) & ES_PASSWORD);
 }
+struct Hand { // a hand on the mouse, and not a desk that shakes or the mouse being put somewhere by this file
+    int sum = 0;
+    ULONGLONG at = 0;
+    bool feed(int off, ULONGLONG t) { if (off <= 2) return false; if (t - at > 400) sum = 0; at = t, sum += std::min(off, 50); return sum > 30; }
+};
+static Hand hand;
+static std::atomic<int> put_x{0}, put_y{0};
+static void mouse_to(int x, int y) { put_x = x, put_y = y, SetCursorPos(x, y); }
 static LRESULT CALLBACK on_mouse(int code, WPARAM w, LPARAM l) {
     auto& e = *(MSLLHOOKSTRUCT*)l;
     if (code == HC_ACTION && !(e.flags & LLMHF_INJECTED)) {
         if (state == PLAYS) {
-            static POINT p{};
-            static ULONGLONG at = 0;
-            if (w != WM_MOUSEMOVE) halt = true;
-            else if (ULONGLONG t = GetTickCount64(); t - at > 400) p = e.pt, at = t;  // a desk that shakes is not a hand
-            else if (std::abs(e.pt.x - p.x) + std::abs(e.pt.y - p.y) > 25) halt = true;
+            if (w != WM_MOUSEMOVE || hand.feed(std::abs(e.pt.x - put_x) + std::abs(e.pt.y - put_y), GetTickCount64())) halt = true;
         } else if (state == RECORDS) {
             Step s{MOVE, 0, e.pt.x, e.pt.y};
             bool go = true;
@@ -297,7 +301,7 @@ static void run_(const Tape& t) { // not on the UI thread
             auto& s = t.v[i];
             if (!nap((int)(std::min(s.ms, 10000) / t.speed))) break;
             if (s.what == MOVE) {
-                SetCursorPos(s.x + dx, s.y + dy);
+                mouse_to(s.x + dx, s.y + dy);
             } else if (s.what == DOWN_) {
                 if (s.win >= 0) {
                     auto& w = t.wins[s.win];
@@ -315,8 +319,8 @@ static void run_(const Tape& t) { // not on the UI thread
                         if (!at || GetAncestor(at, GA_ROOT) != h) { why = fmt(T(L"Something covers %s", L"في إشي مغطّي على \u2068%s\u2069"), file_name(w.exe).c_str()), halt = true; break; }
                     }
                 }
-                SetCursorPos(s.x + dx, s.y + dy), but[std::clamp(s.n, 0, 2)] = true, send_mouse(down[std::clamp(s.n, 0, 2)]);
-            } else if (s.what == UP_) SetCursorPos(s.x + dx, s.y + dy), but[std::clamp(s.n, 0, 2)] = false, send_mouse(up[std::clamp(s.n, 0, 2)]);
+                mouse_to(s.x + dx, s.y + dy), but[std::clamp(s.n, 0, 2)] = true, send_mouse(down[std::clamp(s.n, 0, 2)]);
+            } else if (s.what == UP_) mouse_to(s.x + dx, s.y + dy), but[std::clamp(s.n, 0, 2)] = false, send_mouse(up[std::clamp(s.n, 0, 2)]);
             else if (s.what == ROLL) send_mouse(MOUSEEVENTF_WHEEL, s.n);
             else if (s.what == KEY) {
                 if (s.win >= 0) { // what was typed belongs into one program only
@@ -343,6 +347,7 @@ void tapes_play(const wstring& name) {
 #endif
     halt = false, why.clear(), part = 0, playing = name, state = PLAYS, began = GetTickCount64();
     if (!hooks_start()) { state = IDLE; return; } // nobody could stop it
+    { POINT p{}; GetCursorPos(&p), put_x = p.x, put_y = p.y; }
     strip_show();
     bg([t] {
         for (int i = 0; i < 80; ++i) { bool held_ = false; for (int k : {VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN, VK_LBUTTON}) held_ |= (GetAsyncKeyState(k) & 0x8000) != 0; if (!held_) break; Sleep(25); } // the keys of the shortcut first
@@ -460,6 +465,9 @@ bool selftest_tapes() {
     Tape b;
     string c = crypt_(text_of(a), true);
     ok &= !c.empty() && c.find("barqtape") == string::npos && parse(crypt_(c, false), b) && b.v.size() == 5 && b.v[3].n == 'A' && b.v[3].win == 1 && b.wins.size() == 2 && b.wins[0].exe == L"c:\\a b.exe" && b.wins[1].cls.empty() && b.speed == 2 && b.times == 3;
+    Hand h1, h2;
+    ok &= !h1.feed(0, 1000) && !h1.feed(8, 1010) && !h1.feed(9, 1700) && !h1.feed(9, 2400); // shakes now and then
+    ok &= !h2.feed(6, 1000) && !h2.feed(12, 1008) && h2.feed(20, 1016);
     Tape n;
     c[c.size() / 2] ^= 1;
     return ok && crypt_(c, false).empty() && !parse("barqtape 1 1 1\n9 0 0 0 0 0 0\n", n) && !parse("rubbish", n) && safe(L" a/b:c. ") == L"a b c";

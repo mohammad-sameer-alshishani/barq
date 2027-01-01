@@ -434,7 +434,11 @@ struct Island : Surface {
             else if (!note_now.emo.empty()) emoji(note_now.emo.c_str(), b, 21);
             else if (note_now.icon) glyph(note_now.icon, b, 17, c);
             if (note_now.col.a > 0) stroke(b, 20, fade(th.line, a));
-            text(note_now.title, {r.x + 62, r.y + 9, r.w - 80, 24}, 15, t, LEFT, 650), text(note_now.sub, {r.x + 62, r.y + 32, r.w - 80, 20}, 12.5f, d);
+            auto way = [](const wstring& s) { // the island runs from left to right, an Arabic sentence in it must not
+                for (wchar_t c : s) { if (c >= 0x590 && c < 0x700) return L"\u202B" + s + L"\u202C"; if (iswalpha(c)) break; }
+                return s;
+            };
+            text(way(note_now.title), {r.x + 62, r.y + 9, r.w - 80, 24}, 15, t, LEFT, 650), text(way(note_now.sub), {r.x + 62, r.y + 32, r.w - 80, 20}, 12.5f, d);
             for (size_t i = 0, n = note_acts.size(); i < n && a > .3f; ++i) {
                 float bw_ = (r.w - 24 - (n - 1) * 8) / n;
                 button(id("nact", i), {r.x + 12 + i * (bw_ + 8), r.y + 62, bw_, 32}, 0, note_acts[i].t, [f = note_acts[i].f] { f(); }, note_acts[i].main);

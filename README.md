@@ -1,6 +1,6 @@
 <p align="center"><img src="res/barq.png" width="96" alt=""></p>
 <h1 align="center">Barq · برق</h1>
-<p align="center">A new face for Windows 11: a bar, a dock, an island, panels, desktop cards and a handful of tools.<br>One file of about 6 MB. No browser inside, no account, no tracking, free.</p>
+<p align="center">A new face for Windows 11: a bar, a dock, an island, panels, desktop cards and a handful of tools.<br>One file of about 7 MB. No browser inside, no account, no tracking, free.</p>
 <p align="center"><a href="../../releases/latest">Download</a> · <a href="#بالعربي">بالعربي</a></p>
 
 ![Desktop](docs/desktop.png)
@@ -10,9 +10,9 @@
 | | |
 |---|---|
 | **Bar** | Window in front, music, network speed, processor, memory, disk, weather, language, sound, background apps. Three shapes, on every screen or only some. |
-| **Dock** | Your programs with magnification, live previews and unread marks. Each screen shows its own windows, or all of them the same. Hides never, always, or only when a window needs the room. Folders can stand in it and open right there. A right click ends a program that hangs. |
+| **Dock** | Your programs with magnification, live previews and unread marks. Each screen shows its own windows, or all of them the same. Hides never, always, or only when a window needs the room. Folders can stand in it and open right there. A right click ends a program that hangs. Drop a file onto a program to open it with that one, and give every screen its own programs if you like. |
 | **Island** | The time in a pill that grows for a song, the volume, a timer, the keyboard language. When several things play, scroll on it to go from one to the next: songs with their buttons, calls and games with their own volume. Reels and short clips do not move it. Drop files onto it and drag them out later, and let it show the notifications of Windows, what is being downloaded, and who uses the camera or the microphone. |
-| **Panels** | Start with search for programs and files, a calculator that knows units (`5 kg`, `30 inch to cm`) and, if you want, currencies (`50 usd`, `20 dinar to euro`) and letters to jump to your programs, quick settings, a home panel with player, to-dos and calendar, and a clipboard history. |
+| **Panels** | Start with search for programs and files, a calculator that knows units (`5 kg`, `30 inch to cm`) and, if you want, currencies (`50 usd`, `20 dinar to euro`) letters to jump to your programs, and your open windows by a word of their title, quick settings, a home panel with player, to-dos and calendar, and a clipboard history. |
 | **By hand** | Take a widget of the bar, a program in the dock or a card with the mouse and drop it where it belongs. Pull new ones in, throw old ones out, with a step back. |
 | **Several screens** | A screen nobody uses becomes a board with a large clock, the prayers, the weather, the song with waves that move with the sound and your to-dos, and makes room as soon as a window opens there. Carry its parts where you want them and size them. The mouse crosses at the same real height, to the pixel, even when the screens differ in size. Fit them by eye with two lines on each. Virtual desktops are dots in the bar: click, or turn the wheel. |
 | **Fast ways** | Shortcuts of your own for programs, folders, websites and everything Barq does. A quick wheel at the mouse with eight places. Commands in Start: `shut down in an hour`, `volume 30`, `timer 10`; switching off asks once more. Strokes with the right mouse button, each with an action of your own. Text typed in the wrong keyboard language (`اثممخ` for `hello`) turned round with one shortcut. |
@@ -66,7 +66,7 @@ Measured on a Ryzen 5 3600 with three screens, the bar and dock on all of them a
 | Committed memory | 35 to 52 MB |
 | Processor | 0.02 to 0.1 % |
 | One character on the screen | 1.3 MB and 0.05 % more |
-| Program | about 6 MB, one file |
+| Program | about 7 MB, one file |
 
 That was in everyday use, with browser, chat and file windows open. Opening a panel takes it to about 37 MB, the task manager to about 60 MB, for a few seconds: most of it is given back while they are still open, and what else has gathered goes back every few minutes. While the mouse runs over the bar or the dock, or you move sliders, it works harder for that moment: up to about 8 % of the processor.
 
@@ -112,7 +112,7 @@ Windows may warn about an unknown publisher, because the program is not signed. 
 You should not have to trust a program that replaces your taskbar. So:
 
 - **The taskbar** is hidden, not removed. What was changed is written to a file first, and a second tiny process waits: should Barq crash, it brings the taskbar back.
-- **The network** is used for three things, and for three more if you switch them on: the phone and file sending (below), and currency rates. Those are one table a day from [open.er-api.com](https://www.exchangerate-api.com) ([Rates By Exchange Rate API](https://www.exchangerate-api.com)), the same for everybody; what you type in Start is not sent. The weather ([open-meteo.com](https://open-meteo.com)) gets the position of the town you chose, and the name you type when you look for a town. Once a day GitHub is asked for the number of the latest release, without anything about you, and one switch turns that off. A new version is fetched only after a click, and taken only if its SHA-256 is the one in the release. The connection check sends a small ping to your router and to 1.1.1.1 (or an address you choose), only while its window is open or where you put it: in the bar, or with games. Searching the web, and the page of the Quran, open in your own browser. Prayer times and text on the screen never leave the PC.
+- **The network** is used for three things, and for four more if you switch them on: the phone and file sending (below), currency rates, and football. For football Barq asks espn.com for the matches of the leagues your teams play in, a few times a day and once a minute while one of them plays; nothing is asked until you choose a team or a league. Those are one table a day from [open.er-api.com](https://www.exchangerate-api.com) ([Rates By Exchange Rate API](https://www.exchangerate-api.com)), the same for everybody; what you type in Start is not sent. The weather ([open-meteo.com](https://open-meteo.com)) gets the position of the town you chose, and the name you type when you look for a town. Once a day GitHub is asked for the number of the latest release, without anything about you, and one switch turns that off. A new version is fetched only after a click, and taken only if its SHA-256 is the one in the release. The connection check sends a small ping to your router and to 1.1.1.1 (or an address you choose), only while its window is open or where you put it: in the bar, or with games. Searching the web, and the page of the Quran, open in your own browser. Prayer times and text on the screen never leave the PC.
 - **The phone as a remote, and files to another PC**: while they are off, no port is open. Switched on, Barq listens only on a network that Windows calls private, only to devices of that network, and not while the PC is locked. It never changes the firewall; Windows may ask you. A phone gets in with a code from the screen, a yes on the PC and six digits. After that its commands are covered and signed, but the page itself comes over plain HTTP: somebody who controls the Wi-Fi could change it, so use it only at home. File transfers are encrypted from PC to PC, a person accepts each one, nothing is opened or overwritten, and the files carry the mark of the internet. Other devices on the network can see the name of your PC while sending is reachable.
 - **The keyboard**: Barq needs to notice the Windows key, `Win+V` and `Ctrl+Shift+Esc`. If you switch on its Alt+Tab, those keys as well. If you switch on the preview of files, the space bar in Explorer, and at when a letter was typed there, not which one. It looks at nothing else and keeps nothing. Switches turn it off. Your own shortcuts are registered with Windows, which tells Barq only when exactly those are pressed.
 - **The mouse**: only if you switch on the crossing between screens, Barq sees where the pointer goes, and acts only at the edge of a screen. Only if you switch on the strokes, it holds the right button back until it knows whether you click or draw. Both rest during games, and strokes leave programs of an administrator, 3D programs and remote desktops alone.
@@ -140,7 +140,11 @@ You should not have to trust a program that replaces your taskbar. So:
 - **The PIN** in front of programs only stops curious people. Whoever knows Windows gets around it, and your files stay open to other programs. Only a salted slow hash of it is kept.
 - **Your files**: renaming and tidying show first what will happen, never replace anything, and can be undone. Smaller pictures are new files beside the old ones.
 - **Notifications**, if you switch them on, are shown and forgotten. Only the names of the programs are kept, for their switches.
-- **Screen time**, if you switch it on, keeps names of programs and minutes in your settings folder, never titles, and a button deletes all of it.
+- **Screen time**, if you switch it on, keeps names of programs and minutes in your settings folder, never titles, and a button deletes all of it. The sums of each month stay for two years, for the summary of the month and the year; one switch turns that off.
+- **Recordings of clicks and typing**: the mouse and keyboard are listened to only while the red strip is on the screen. What was recorded is encrypted for your Windows account and never leaves the PC. Password fields of ordinary Windows programs are left out, those of browsers are not, so do not type passwords while it records. Every click must meet a window of the same program, any touch of the mouse or keyboard ends it, and it is refused in games.
+- **The long screenshot** moves the mouse to the middle of the part you chose and turns its wheel, nothing else.
+- **Time limits** keep the minutes of today of the programs you chose. They remind, and never close a program.
+- **How long the PC takes to start**: once after signing in Barq looks at how much each program worked, writes the last thirty starts into your settings folder, and then stops looking.
 - **The clipboard** stays in memory, and what password managers mark as secret is left out.
 - **The cleaner** empties a fixed list of cache folders, follows no links, shows the sizes first and asks twice.
 - **The Windows switches** remember the value from before and put exactly that back.
@@ -167,6 +171,9 @@ Nothing is downloaded: Barq uses only what comes with Windows. The script also r
 - Windows of programs that run as administrator can't get glass.
 - The care for OLED screens covers what Barq itself shows, not other programs or a wallpaper that stands still.
 - Currency rates are of the day; a bank or an exchange office differs a little.
+- A long screenshot needs a page that scrolls with the wheel. Moving pictures or videos on the page can break it off early.
+- Recordings remember places inside a window. If the page looks different the next time, the click lands somewhere else.
+- Football comes from a free source without any promise: a match may be missing or late, and the Jordanian league is not there.
 - A film as wallpaper takes about as much as watching it.
 - The progress of a download has no percent: from outside nobody knows how large the file will be.
 
@@ -178,7 +185,7 @@ The idea came from [Windows All-in-One Utility](https://github.com/rafatahmed210
 
 ## بالعربي
 
-برق بيعطي ويندوز 11 شكل جديد: بار فوق، دوك تحت، جزيرة بالنص، لوحات، كروت على سطح المكتب، وشوية أدوات. ملف واحد حجمه حوالي 6 ميجا، مجاني، بدون حساب وبدون تتبع.
+برق بيعطي ويندوز 11 شكل جديد: بار فوق، دوك تحت، جزيرة بالنص، لوحات، كروت على سطح المكتب، وشوية أدوات. ملف واحد حجمه حوالي 7 ميجا، مجاني، بدون حساب وبدون تتبع.
 
 ![اللوحات](docs/panels-ar.png)
 
@@ -186,6 +193,15 @@ The idea came from [Windows All-in-One Utility](https://github.com/rafatahmed210
 
 ![الكروت](docs/cards-ar.png)
 
+- **النوافذ المفتوحة بقائمة ابدأ:** اكتب كلمة من عنوان النافذة وبتروح عليها.
+- **ملف على برنامج بالدوك:** اسحبه فوقه وبيفتح فيه. وكل شاشة بتقدر يكون إلها برامجها.
+- **لقطة شاشة طويلة:** بتنزل الصفحة لحالها وبتطلع صورة وحدة.
+- **سجّل وعيد:** كبساتك وكتابتك بتنعاد باختصار. مشفّرة على جهازك، وما بتشتغل بالألعاب.
+- **خلفية زي الطقس برّا:** مطر وثلج وضباب وغيوم وصحو.
+- **حد وقت** لبرنامج أو للألعاب: بيذكّرك بس، وما بيسكّر إشي.
+- **ملخص شهرك وسنتك** كصورة بتشاركها.
+- **المباريات:** فرقك ودورياتك، والنتيجة بالجزيرة وهمّ بيلعبوا.
+- **ليش الإقلاع بطيء؟** كم أخذ، ومين أخّره، وبتطفيه من نفس المكان.
 - **نافذة مصغّرة حيّة** <code dir="ltr">Ctrl+Alt+I</code>: أي نافذة بتصير مربع صغير شغّال فوق الكل. اسحبه، كبّره بالعجلة، وكبسة بترجّعك. وفيديو كروم بيضل شغّال حتى لو نافذته تغطت.
 - **كل برنامج وبيته:** كليك يمين عليه بالدوك و«هون بيته»، وكل ما يفتح بيروح لنفس الشاشة والمكان.
 - **نسخ ورا بعض** <code dir="ltr">Ctrl+Alt+J</code>: انسخ كم إشي، وكل <code dir="ltr">Ctrl+V</code> بتلصق اللي بعده بالترتيب.

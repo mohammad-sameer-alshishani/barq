@@ -41,7 +41,7 @@ static int fits(const Shot& a, const Shot& b, int guess, int& foot) { // how far
     while (head < h && row_same(a, b, head)) ++head;
     if (head == h) return 0;
     while (foot < h - head && row_same(a, b, h - 1 - foot)) ++foot;
-    int best = -1, best_off = 1 << 30;
+    int best = -1, best_off = 1 << 30, weak = -1, weak_off = 1 << 30, weak_all = 0;
     float top = .6f;
     const int room = h - foot;
     for (int d = 1; d < room - head - 8; ++d) {
@@ -53,13 +53,16 @@ static int fits(const Shot& a, const Shot& b, int guess, int& foot) { // how far
             ++all, good += eq;
         }
         if (all < 24) { // nothing but empty paper: only believed where the wheel says so as well
-            if (guess && std::abs(d - guess) <= 2 && plain && off * 20 < plain && best < 0) best = d, best_off = std::abs(d - guess);
+            int o = std::abs(d - guess);
+            if (!guess || off * 20 > plain || good < all || (all < 3 ? o > 0 : o > guess / 2)) continue;
+            if (all > weak_all || (all == weak_all && o < weak_off)) weak = d, weak_off = o, weak_all = all;
             continue;
         }
         float f = (float)good / all - (float)off / (all + plain);
         int o = guess ? std::abs(d - guess) : d;
         if (f > top + .002f || (f > top - .002f && best > 0 && o < best_off)) top = std::max(f, top), best = d, best_off = o;
     }
+    if (best < 0) best = weak;
     if (best < 0 && same(a, b) > .93f) return 0; // only a small thing moves on a page that stands still
     return best;
 }
