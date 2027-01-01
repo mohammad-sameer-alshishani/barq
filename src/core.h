@@ -29,7 +29,7 @@ using std::string;
 using std::vector;
 using std::wstring;
 
-#define BARQ_VERSION L"0.11.0"
+#define BARQ_VERSION L"0.12.0"
 
 // ---------------------------------------------------------------- language
 extern bool ar; // the interface is Arabic
@@ -607,7 +607,7 @@ struct Note { wstring emo; wchar_t icon = 0; wstring title, sub; Col col{0, 0, 0
 void note_say(const Note& n, int ms, bool all = false); // the island tells it
 void banner_show(const wchar_t* emo, const wstring& title, const wstring& sub, int ms, bool always); // over a game
 void notes_save();
-void shell_build();                        // bars, docks, islands for all screens
+void shell_build(bool anew = true);        // bars, docks, islands for all screens; anew: also those that are right already
 void shell_tick();
 void shell_update(bool layout = false);
 void shell_full_screen();
@@ -1089,7 +1089,7 @@ void order_go(const wstring& q);
 
 bool song_like(const Media& m, ULONGLONG now); // rt.cpp: a song, not a clip somebody flicks through
 float waves_room();                        // how wide they are in the resting island, 0: there are none
-void waves_paint(Surface& u, float x, float cy, float h, Col c); // says where they are; they are drawn over the finished picture
+void waves_paint(Surface& u, float x, float cy, float h, Col c, int n = 5); // says where they are; they are drawn over the finished picture
 void waves_over(Surface& u, bool again);   // again: only the bars, over what was there without them
 void waves_gone(Surface* u);
 void waves_rows(Surface& u, Rows& s);
@@ -1506,10 +1506,27 @@ bool win_higher(HWND h);                   // strokes.cpp: of an administrator, 
 wstring window_name_id(HWND h);            // apps.cpp: the id a program has given its window, or nothing
 bool lock_key(const wstring& key);         // lock.cpp: this program is locked now
 
+// ---------------------------------------------------------------- Barq's own windows in the dock, a menu on Start, from the song to its program, words to a window
+// (twelve.cpp)
+vector<HWND> own_windows();                // Barq's own ones that somebody goes to
+bool own_window(HWND h);
+void window_over(HWND h);                  // orders.cpp: to the next screen
+void panel_todo();                         // the home panel, ready to write a task
+void start_menu(POINT p);
+bool song_go();                            // to the window that plays the song
+void sound_go(const wstring& path);        // to the window of this program
+void twelve_windows();
+bool twelve_test(int n, int l);            // 460 to 479
+bool waves_board();                        // the board shows a song that is heard
+bool sides_wave(bool draw);                // side.cpp, like islands_wave
+bool twist_guess(const wstring& s, wstring& o); // what the same keys write in the other language
+void side_arrange(bool on);
+
 bool pip_has(HWND h);
 void pip_flip(HWND h);                     // as a small picture above all others, or no longer
 void pip_key();
 void pip_tick();
+void pip_windows();                        // windows changed places: is a browser covered that has a small picture?
 void pip_sync();
 void pip_end();
 void pip_rows(Surface& u, Rows& s);

@@ -318,6 +318,22 @@ struct Start : Panel {
             if (int k = score(m.name, s_); k > 12) res.push_back({{m.name, L"barq:mode:" + m.id, L"", L"mode", L""}, T(L"Mode", L"وضع"), m.icon, k + 1});
         for (auto& g : games_find(s_, [&](const wstring& n) { return score(n, s_); })) // those without an entry of their own
             if (std::none_of(res.begin(), res.end(), [&](auto& r) { return norm(r.a.name) == norm(g.name); })) res.push_back({g.app, T(L"Game", L"لعبة") + (L"  ·  " + g.from), 0xE7FC, score(g.name, s_)});
+        // Typed with the keyboard in the wrong language? Only where that finds something, and nothing was called so.
+        if (wstring o; s_.size() > 1 && cfg.b("start.twist", true) && std::none_of(res.begin(), res.end(), [](auto& r) { return r.sc >= 70; }) && twist_guess(trim(q.t), o)) {
+            const wstring g = norm(o), sub = wstring(L"  ·  ") + T(L"the keyboard was in the other language", L"الكيبورد كان عاللغة الثانية");
+            vector<Res> more;
+            auto put = [&](const App& a, const wchar_t* what, wchar_t ic, int k) { if (k >= 70) more.push_back({a, what + sub, ic, k}); };
+            for (auto& a : all_apps) put(a, T(L"App", L"برنامج"), 0, [&] { int k = score(a.name, g); return k ? k + std::min(25, used.count(a.key) ? used[a.key] * 3 : 0) : 0; }());
+            for (auto& p : pages) put({T(p.en, p.arb), p.uri, L"", p.uri, L""}, !wcsncmp(p.uri, L"barq:", 5) ? L"Barq" : T(L"Windows settings", L"إعدادات ويندوز"), 0xE713, std::max(score(p.en, g), score(p.arb, g)) - 5);
+            for (auto& x : games_find(g, [&](const wstring& n) { return score(n, g); })) if (std::none_of(more.begin(), more.end(), [&](auto& r) { return norm(r.a.name) == norm(x.name); })) put(x.app, T(L"Game", L"لعبة"), 0xE7FC, score(x.name, g));
+            std::stable_sort(more.begin(), more.end(), [](auto& a, auto& b) { return a.sc > b.sc; });
+            if (more.size() > 4) more.resize(4);
+            wchar_t ic = 0;
+            bool sure;
+            wstring n, at;
+            if (order_typed(o, n, at, ic, sure)) more.insert(more.begin(), {{n, L"barq:order:" + o, L"", L"", L""}, at + sub, ic, 1000});
+            if (!more.empty()) std::erase_if(res, [](auto& r) { return r.sc < 38; }), res.insert(res.end(), more.begin(), more.end());
+        }
         std::stable_sort(res.begin(), res.end(), [](auto& a, auto& b) { return a.sc > b.sc; });
         if (res.size() > 8) res.resize(8);
         if (wstring n, at; [&] { wchar_t ic = 0; bool sure; if (!order_typed(q.t, n, at, ic, sure)) return false; // a command: after what is called exactly so
@@ -657,6 +673,7 @@ struct Home : Panel {
             float tx = a.r() + 14, tw_ = c.r() - tx - 14;
             text(media.title, {tx, c.y + 12, tw_, 21}, 14.5f, th.text, LEFT, 650);
             text(media.artist, {tx, c.y + 32, tw_, 18}, 12.5f, th.dim);
+            hit(id("mcgo"), a, [](const Ev&) { panels_close(), song_go(); }, CLICK, T(L"To the program that plays it", L"روح عالبرنامج اللي مشغّلها")), hit(id("mcgo2"), {tx, c.y + 10, tw_, 42}, [](const Ev&) { panels_close(), song_go(); });
             float f = media.dur > 0 ? (float)(media.now() / media.dur) : 0;
             Rc b{tx, c.y + 58, tw_, 5};
             fill(b, 3, th.fill2), fill({b.x, b.y, std::max(5.f, b.w * f), b.h}, 3, th.accent);
@@ -937,6 +954,10 @@ void panel_toggle_key(const wchar_t* which) {
     bool low = !wcscmp(which, L"start") && cfg.b("dock.on", true);
     int y = low ? r.bottom - (int)((cfg.f("dock.size", 44) + 30) * s) : r.top + (int)((cfg.f("bar.h", 34) + 6) * s);
     panel_open(which, {(r.left + r.right) / 2 - 10, low ? y : r.top, (r.left + r.right) / 2 + 10, low ? r.bottom : y}, m);
+}
+void panel_todo() {
+    if (!panel_is(L"home")) panel_toggle_key(L"home");
+    for (auto* p : open_panels()) if (auto* h = dynamic_cast<Home*>(p)) h->focus = &h->todo, h->touch();
 }
 void panels_close() { for (auto* p : open_panels()) p->hide(true); }
 void panels_touch() {

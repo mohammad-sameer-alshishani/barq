@@ -109,7 +109,7 @@ void halo_rows(Surface& u, Rows& s) {
     s.num(T(L"How strong", L"قديش قوية"), L"", "halo.much", .1f, 1, .8f, L"%.0f%%", .05f, 100);
     s.num(T(L"How wide", L"قديش عريضة"), L"", "halo.wide", 20, 260, 90, L"%.0f", 10);
     s.num(T(L"How long", L"قديش بتضل"), T(L"Seconds", L"ثواني"), "halo.sec", 2, 30, 6, L"%.0f");
-    screens_row(u, s, T(L"Which screens", L"أي شاشات"), T(L"1 is the main one", L"1 هي الرئيسية"), "halo.screens", true);
+    screens_row(u, s, T(L"Which screens", L"أي شاشات"), T(L"As they stand on your desk", L"زي ما هم على مكتبك"), "halo.screens", true);
     s.sw(T(L"Also over games and films", L"كمان فوق الألعاب والأفلام"), T(L"In windowed full screen. Others are never covered.", L"اللي بوضع ملء الشاشة بنافذة. الباقي ما بتطلع فوقه."), "halo.game", false);
 }
 bool selftest_halo() {

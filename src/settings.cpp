@@ -382,6 +382,7 @@ struct Settings : Window, Rows {
         head(T(L"Search and calendar", L"البحث والتقويم"));
         sw(T(L"Commands in Start", L"أوامر بقائمة ابدأ"), T(L"\"shut down in an hour\", \"volume 30\", \"timer 10\", \"mute\"", L"\"طفّي بعد ساعة\"، \"الصوت 30\"، \"مؤقت 10\"، \"اكتم\""), "start.orders", true);
         often_rows(*this, *this);
+        sw(T(L"Typed in the wrong language", L"لو كتبت باللغة الغلط"), T(L"Start also looks for what the same keys mean in the other language", L"ابدأ بتدوّر كمان عاللي كان قصدك تكتبه باللغة الثانية"), "start.twist", true);
         sw(T(L"Files in Start's search", L"ملفات ببحث قائمة ابدأ"), T(L"From the index Windows keeps anyway. Nothing leaves this PC.", L"من فهرس ويندوز الموجود أصلاً. وما بيطلع إشي من جهازك."), "start.files", true);
         pick(T(L"Search the web with", L"محرك البحث"), L"", "start.web", L"https://www.google.com/search?q=", {{L"https://www.google.com/search?q=", L"Google"}, {L"https://duckduckgo.com/?q=", L"DuckDuckGo"}, {L"https://www.bing.com/search?q=", L"Bing"}}, 320);
         sw(T(L"The week begins on Sunday", L"الأسبوع بيبدأ الأحد"), L"", "general.sunday", true);
@@ -597,8 +598,11 @@ struct Settings : Window, Rows {
             pick(T(L"What falls", L"شو بينزل"), same ? T(L"Only when it snows or rains where you are", L"بس لما تكون عم تثلج أو تشتي عندك") : L"", "snow.what", L"snow", {{L"snow", T(L"Snow", L"ثلج")}, {L"rain", T(L"Rain", L"مطر")}, {L"auto", T(L"As outside", L"زي برّا")}}, 330);
             if (!same) num(T(L"How much", L"قديش"), L"", "snow.much", 1, 3, 2, L"%.0f", 1);
             pick(T(L"Wind", L"الهوا"), L"", "snow.wind", L"0.15", {{L"-0.6", T(L"To the left", L"لليسار")}, {L"0", T(L"None", L"بدون")}, {L"0.15", T(L"A breeze", L"نسمة")}, {L"0.6", T(L"To the right", L"لليمين")}}, 400);
-            pick(T(L"Screens", L"الشاشات"), L"", "snow.screen", L"main", where());
-            sw(T(L"Snow settles on the dock", L"الثلج بيتجمع على الدوك"), T(L"A thin layer that grows slowly", L"طبقة خفيفة بتكبر شوي شوي"), "snow.pile", true);
+            auto at = where();
+            at.push_back({L"board", T(L"The board", L"اللوحة")});
+            bool board = cfg.s("snow.screen", L"main") == L"board";
+            pick(T(L"Screens", L"الشاشات"), !board ? L"" : cfg.b("side.on", false) ? T(L"Only while the board is to be seen", L"بس لما تكون اللوحة ظاهرة") : T(L"The board is off: Desktop cards, A screen as a board", L"اللوحة مطفية: كروت سطح المكتب، شاشة كلوحة"), "snow.screen", L"main", at, 400);
+            sw(T(L"Snow settles on the dock", L"الثلج بيتجمع على الدوك"), T(L"Soft heaps that grow slowly, and sparkle now and then", L"كومات ناعمة بتكبر شوي شوي، وبتلمع من وقت لوقت"), "snow.pile", true);
             sw(T(L"Rest on battery", L"يوقف على البطارية"), L"", "snow.bat", true);
         }
         sw(T(L"In front of windows", L"قدّام النوافذ"), T(L"Off: they stay on the desktop, behind everything", L"إذا طفيتها بيضلوا على سطح المكتب ورا كل إشي"), "pet.top", true);
@@ -633,7 +637,8 @@ struct Settings : Window, Rows {
         head(T(L"Photos", L"الصور"));
         {
             wstring p = cfg.s("photo.path");
-            Rc r = row(p.empty() ? T(L"A photo, or a folder of photos", L"صورة، أو مجلد صور") : T(L"On the card", L"على الكرت"), p.empty() ? L"" : L"\u200E" + p + L"\u200E", 58, 270, 0xEB9F);
+            Rc r = row(p.empty() ? T(L"A photo, or a folder of photos", L"صورة، أو مجلد صور") : T(L"On the card", L"على الكرت"), p.empty() ? L"" : L"\u200E" + p + L"\u200E", 58, p.empty() ? 270.f : 360.f, 0xEB9F);
+            if (!p.empty()) button(id("phx"), {r.r() - 338, r.cy() - 18, 82, 36}, 0, T(L"Remove", L"شيلها"), [] { cfg.set("photo.path", wstring()); });
             button(id("phf"), {r.r() - 126, r.cy() - 18, 114, 36}, 0, T(L"Folder", L"مجلد"), [this] { photo_ask(h, true); }, true);
             button(id("php"), {r.r() - 248, r.cy() - 18, 114, 36}, 0, T(L"One photo", L"صورة"), [this] { photo_ask(h, false); });
         }
@@ -1432,7 +1437,7 @@ void settings_walls() { wall_files.clear(); if (win) thumbs_make(), win->touch()
 void settings_open(const wchar_t* page) {
     if (!win) {
         win = new Settings;
-        win->start(1000, 720, L"Barq");
+        win->start(1000, 720, T(L"Barq settings", L"إعدادات برق"));
     }
     if (*page) win->go(page);
     win->show(true);

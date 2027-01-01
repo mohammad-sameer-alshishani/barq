@@ -85,7 +85,11 @@ static void photo_load(bool other) {
 }
 void photo_again() { // other settings
     static wstring was;
-    if (wstring p = cfg.s("photo.path"); p != was) was = p, photo.file.clear(), photo.bad = false, photo_load(true);
+    if (wstring p = cfg.s("photo.path"); p != was) {
+        was = p, photo.file.clear(), photo.bad = false;
+        if (p.empty()) photo.now = photo.was = nullptr, photo.folder = false, cards_tick(true); // taken away again
+        else photo_load(true);
+    }
     photo.next = GetTickCount64() + (ULONGLONG)(std::max(1.f, cfg.f("photo.every", 30)) * 60000);
 }
 void photo_tick() {

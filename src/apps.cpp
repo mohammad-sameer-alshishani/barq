@@ -112,16 +112,36 @@ bool wins_refresh() {
         for (auto& w : wins) if (w.h == f || w.h == top) fg = w.h;
         changed |= was != fg;
     }
+    if (fg && IsIconic(fg)) fg = nullptr, changed = true; // put away, and Windows brought nothing else to the front
     return changed;
 }
+// A window that was maximised when it was put away loses that when it is told twice to come back. So it is told once what it was,
+// and only looked after until it stands there: SwitchToThisWindow would tell it a second time.
+static struct { HWND h = nullptr, before = nullptr; bool big = false; int n = 0; } back;
+static void CALLBACK back_look(HWND t, UINT, UINT_PTR id_, DWORD) {
+    bool there = back.h && IsWindow(back.h);
+    if (there && IsIconic(back.h) && ++back.n < 12) return; // it is slow
+    KillTimer(t, id_);
+    if (!there) return;
+    HWND h = back.h, f = GetForegroundWindow();
+    back.h = nullptr;
+    if (IsIconic(h)) return SwitchToThisWindow(h, TRUE);
+    if (back.big && !IsZoomed(h)) ShowWindowAsync(h, SW_SHOWMAXIMIZED);
+    if (f != h && (!f || f == back.before)) SwitchToThisWindow(h, TRUE); // unless somebody went elsewhere meanwhile
+}
 void activate(HWND h) {
-    if (IsIconic(h)) ShowWindowAsync(h, SW_RESTORE);
+    const bool away = IsIconic(h);
+    if (away) {
+        WINDOWPLACEMENT p{sizeof p};
+        back = {h, GetForegroundWindow(), GetWindowPlacement(h, &p) && p.flags & WPF_RESTORETOMAXIMIZED, 0};
+        ShowWindowAsync(h, back.big ? SW_SHOWMAXIMIZED : SW_RESTORE), SetTimer(host, 460, 90, back_look);
+    }
     // Windows only lets the program that got the last input change the window in front.
     INPUT none{};
     none.type = INPUT_MOUSE;
     SendInput(1, &none, sizeof none);
     SetForegroundWindow(h);
-    if (GetForegroundWindow() != h) SwitchToThisWindow(h, TRUE);
+    if (!away && GetForegroundWindow() != h) SwitchToThisWindow(h, TRUE);
 }
 wstring app_name(const Win& w) {
     static std::unordered_map<wstring, wstring> names;

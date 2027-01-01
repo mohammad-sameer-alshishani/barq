@@ -836,7 +836,7 @@ unsigned* Surface::raw() {
     return bmp && bw == pw && bh == ph && GetObjectW(bmp, sizeof b, &b) ? (unsigned*)b.bmBits : nullptr;
 }
 void Surface::push(const RECT* part) {
-    if (!h || !mem) return;
+    if (!h || !mem || (focusable && IsIconic(h))) return; // put away: it is drawn again when it comes back
     PROF("push");
     POINT src{}, dst{px, py + (int)std::lround(offy * s)};
     float a = alpha;
@@ -1011,7 +1011,7 @@ LRESULT CALLBACK Surface::proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 }
 
 LRESULT Window::message(UINT m, WPARAM, LPARAM l, bool&) {
-    if (m == WM_MOVE) px = (short)LOWORD(l), py = (short)HIWORD(l), mon = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), touch();
+    if (m == WM_MOVE && !IsIconic(h)) px = (short)LOWORD(l), py = (short)HIWORD(l), mon = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), touch();
     return 0;
 }
 void Window::start(int w, int h_, const wchar_t* title) {

@@ -76,7 +76,7 @@ struct Card : Surface {
             if (c == 5) arrange_open(2);
         } else if (e.kind == WHEEL) { if (kind == L"music") media_step(-e.wheel); }
         else if (e.kind == CLICK && !moved) {
-            if (kind == L"music") media_cmd(0);
+            if (kind == L"music") { if (media.any && (e.x < 112 || e.y < 80)) song_go(); else media_cmd(0); } // the picture and the name: to who plays it
             else if (kind == L"system") tasks_open();
             else if (kind == L"pray" || kind == L"soon") settings_open(L"pray");
             else if (kind == L"zikr") zikr_next();

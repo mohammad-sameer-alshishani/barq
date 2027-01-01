@@ -67,7 +67,7 @@ void oled_rows(Surface& u, Rows& s) {
     s.head(T(L"Care for OLED screens", L"حماية شاشات OLED"));
     s.sw(T(L"Against burn-in", L"ضد حرق الشاشة"), T(L"For OLED and AMOLED: the bar, the dock and the cards move by a dot now and then, too little to notice.", L"لشاشات OLED و AMOLED: البار والدوك والكروت بيتحركوا نقطة كل شوي، وما بتنتبه عليهم."), "oled.on", false);
     if (!demo_on() && !gathering) return;
-    screens_row(u, s, T(L"Which screens", L"أي شاشات"), T(L"1 is the main one", L"1 هي الرئيسية"), "oled.screens", true);
+    screens_row(u, s, T(L"Which screens", L"أي شاشات"), T(L"As they stand on your desk", L"زي ما هم على مكتبك"), "oled.screens", true);
     s.num(T(L"How far", L"لوين"), T(L"In dots, to each side", L"بالنقاط، لكل جهة"), "oled.far", 1, 12, 4, L"%.0f");
     s.num(T(L"A step every", L"خطوة كل"), T(L"Minutes", L"دقايق"), "oled.min", 1, 15, 1, L"%.0f");
     s.sw(T(L"Faint while nobody is there", L"يخفّ لما ما يكون حدا"), T(L"Bar, dock and cards. The first touch of mouse or keyboard brings them back.", L"البار والدوك والكروت. أول لمسة للماوس أو الكيبورد بترجعهم."), "oled.dim", true);
@@ -96,19 +96,29 @@ bool selftest_oled() {
 void screens_row(Surface& u, Rows& s, const wstring& t, const wstring& sub, const char* key, bool all) {
     auto ms = demo ? vector<HMONITOR>{} : screens_all();
     if (ms.size() < 2) return;
-    const float bw = 42, aw = all ? 74.f : 0;
+    RECT box{};
+    vector<RECT> rs;
+    for (HMONITOR m : ms) { MONITORINFO mi{sizeof mi}; GetMonitorInfoW(m, &mi), rs.push_back(mi.rcMonitor), UnionRect(&box, &box, &rs.back()); }
+    const float aw = all ? 74.f : 0, k = std::min(210.f / (box.right - box.left), 74.f / (box.bottom - box.top)), mw = (box.right - box.left) * k, mh = (box.bottom - box.top) * k;
     auto v = cfg.list(key);
-    string k = key;
-    Rc r = s.row(t, sub, 58, ms.size() * (bw + 6) + aw + 20);
-    float at = r.r() - 12 - ms.size() * (bw + 6) + 6;
-    for (size_t i = 0; i < ms.size(); ++i) {
+    string c = key;
+    Rc r = s.row(t, sub, std::max(58.f, mh + 22), mw + aw + 26);
+    float x0 = r.r() - 14 - mw, y0 = r.cy() - mh / 2;
+    for (size_t i = 0; i < ms.size(); ++i) { // where each one stands on the desk
         wstring n = mon_name(ms[i]);
-        bool on = std::find(v.begin(), v.end(), n) != v.end();
-        u.button(idw("scrow", wide(k) + n), {at + i * (bw + 6), r.cy() - 17, bw, 34}, 0, std::to_wstring(i + 1), [k, n, on] {
-            auto w = cfg.list(k.c_str());
+        bool on = std::find(v.begin(), v.end(), n) != v.end(), main = !i;
+        Rc q{x0 + (rs[i].left - box.left) * k, y0 + (rs[i].top - box.top) * k, (rs[i].right - rs[i].left) * k, (rs[i].bottom - rs[i].top) * k};
+        if (u.rtl) q.x = 2 * x0 + mw - q.r(); // left stays left
+        q = q.in(1.5f);
+        uint64_t h = idw("scrow", wide(c) + n);
+        u.fill(q, 6, on ? mix(th.accent, rgb(0xffffff), .12f * u.hov(h)) : mix(th.fill2, th.accent, .25f * u.hov(h))), u.stroke(q, 6, on ? th.accent : th.line, 1);
+        if (on) u.glyph(0xE73E, {q.x, q.y, q.w, q.h - (main ? 5 : 0)}, std::min(13.f, q.h * .5f), th.on_accent);
+        if (main) u.fill({q.cx() - 9, q.b() - 6, 18, 2.5f}, 1.2f, on ? th.on_accent : th.dim);
+        u.hit(h, q, [c, n, on](const Ev&) {
+            auto w = cfg.list(c.c_str());
             if (on) std::erase(w, n); else w.push_back(n);
-            cfg.setlist(k.c_str(), w);
-        }, on);
+            cfg.setlist(c.c_str(), w);
+        }, CLICK, main ? T(L"The main screen", L"الشاشة الرئيسية") : T(L"Click to choose it", L"اكبس لتختارها"));
     }
-    if (all) u.button(idw("scall", wide(k)), {at - aw, r.cy() - 17, aw - 6, 34}, 0, T(L"All", L"الكل"), [k] { cfg.set(k.c_str(), wstring()); }, v.empty());
+    if (all) u.button(idw("scall", wide(c)), {x0 - aw, r.cy() - 17, aw - 8, 34}, 0, T(L"All", L"الكل"), [c] { cfg.set(c.c_str(), wstring()); }, v.empty());
 }

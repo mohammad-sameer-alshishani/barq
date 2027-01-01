@@ -75,38 +75,62 @@ struct Sky {
         }
     }
     // ------------------------------------------------------------ on the edge of the dock
-    float most(size_t i) const { float a = i / (float)std::max<size_t>(1, pile.size() - 1), e = std::min(a, 1 - a) * pile.size() * cell / (26 * s); return 7.5f * s * std::min(1.f, e) * (.82f + .18f * sinf(i * .9f) * sinf(i * .37f)); }
-    RECT heap(float x0, float x1) const { return cut(std::max(left, x0), top - 9 * s, std::min(right, x1), top); }
+    float glint_x = 0, glint = 0; // something sparkles there for a moment
+    float upper() const { return top - 14 * s; }
+    float lower() const { return top + 4 * s; }
+    float most(size_t i) const { // hills and hollows, as the wind would have left them, and flat towards the ends
+        float p = i * cell / s, n = (pile.size() - 1) * cell / s, e = std::clamp(std::min(p, n - p) / 34, 0.f, 1.f);
+        float hill = 6.1f + 3.1f * sinf(p / 24 + .7f) + 2.1f * sinf(p / 13.7f + 2.4f) + .9f * sinf(p / 6.1f);
+        return std::max(2.2f, hill) * s * e * e * (3 - 2 * e);
+    }
+    RECT heap(float x0, float x1) const { return cut(std::max(left, x0), upper(), std::min(right, x1), lower()); }
     void dock(bool there, float l, float r, float t) {
         l += 12 * s, r -= 12 * s;
         if (there && !rain && r - l > 60 * s && l == left && r == right && t == top) return;
         if (!pile.empty()) { RECT q = heap(left, right); clear(q), todo.push_back(q); }
-        pile.clear(), left = right = top = 0;
+        pile.clear(), left = right = top = glint = 0;
         if (there && !rain && r - l > 60 * s) left = l, right = r, top = t, cell = 4 * s, pile.assign((size_t)((r - l) / cell) + 1, 0.f);
     }
     float high(float x) const {
         float i = std::clamp((x - left) / cell, 0.f, pile.size() - 1.f);
         size_t a = (size_t)i, b = std::min(a + 1, pile.size() - 1);
-        return pile[a] + (pile[b] - pile[a]) * (i - a);
+        float f = i - a;
+        return pile[a] + (pile[b] - pile[a]) * f * f * (3 - 2 * f);
     }
     void heap_draw(RECT q) {
         clear(q);
         for (int x = q.left; x < q.right; ++x) {
-            float t = top - high(x + .5f);
-            for (int y = std::max(q.top, (LONG)floorf(t)); y < q.bottom; ++y) if (float c = std::clamp(y + 1 - t, 0.f, 1.f); c > .02f && top - t > .3f) {
-                float d = std::clamp((y + 1 - t) / (8 * s), 0.f, 1.f);
-                px[(size_t)y * w + x] = dot(c * .97f, 0, (uint32_t)(255 - 34 * d) << 16 | (uint32_t)(255 - 20 * d) << 8 | 255);
+            float h_ = high(x + .5f), t = top - h_, p = (x + .5f - left) / s;
+            if (h_ < .3f) continue;
+            float edge = top + std::min(1.f, h_ / (4 * s)) * s * std::max(0.f, 1.3f + 1.2f * sinf(p / 8.3f + 1) + .8f * sinf(p / 3.9f)); // it hangs over a little
+            float lit = std::clamp(.5f + (high(x + .5f + 3 * s) - high(x + .5f - 3 * s)) / (7 * s), 0.f, 1.f); // the light comes from the left
+            for (int y = std::max(q.top, (LONG)floorf(t)); y < q.bottom && y < edge + 1; ++y) {
+                float c = std::clamp(y + 1 - t, 0.f, 1.f) * std::clamp(edge - y, 0.f, 1.f);
+                if (c < .02f) continue;
+                float d = std::clamp((y + .5f - t) / (11 * s), 0.f, 1.f), sh = std::clamp(d * .75f + (1 - lit) * .42f * std::min(1.f, .35f + d * 2), 0.f, 1.f);
+                if (glint > 0) { float a = x + .5f - glint_x, b = y + .5f - (top - high(glint_x) + 2 * s), k = std::max(0.f, 1 - (std::abs(a) + std::abs(b) + 2 * std::min(std::abs(a), std::abs(b))) / (3.2f * s)); sh *= 1 - k * sinf(std::min(1.f, glint) * 3.1416f); }
+                px[(size_t)y * w + x] = dot(c * .97f, 0, (uint32_t)(255 - 58 * sh) << 16 | (uint32_t)(255 - 36 * sh) << 8 | (uint32_t)(255 - 8 * sh));
             }
         }
     }
     bool settle(Flake& f, float was_y) { // true: it lies there now
         if (pile.empty() || f.x <= left || f.x >= right || was_y > top || f.y < top - high(f.x)) return false;
-        int at = (int)((f.x - left) / cell);
+        int at = (int)((f.x - left) / cell), n = (int)pile.size();
         float r = size(f);
-        for (int i = -2; i <= 2; ++i) if (at + i >= 0 && at + i < (int)pile.size()) { float& q = pile[at + i]; q = std::max(q, std::min(most(at + i), q + r * (i == 0 ? .34f : std::abs(i) == 1 ? .26f : .12f))); }
-        RECT q = heap(left + (at - 3) * cell, left + (at + 4) * cell);
+        for (int i = -3; i <= 3; ++i) if (at + i >= 0 && at + i < n) { // the fuller a place is the less stays there
+            float &q = pile[at + i], m = most(at + i);
+            q = std::max(q, std::min(m, q + r * .5f * expf(-i * i * .28f) * std::max(0.f, 1.15f - q / std::max(.1f, m))));
+        }
+        for (int i = std::max(1, at - 5); i <= std::min(n - 2, at + 5); ++i) pile[i] += ((pile[i - 1] + pile[i + 1]) / 2 - pile[i]) * .12f; // and it slides into a soft shape
+        RECT q = heap(left + (at - 9) * cell, left + (at + 10) * cell);
         if (area(q)) heap_draw(q), todo.push_back(q);
         return true;
+    }
+    void sparkle(float d) {
+        if (pile.empty() || rain) return;
+        if (glint <= 0) { if (rnd() < d * .22f) if (float x = rnd(left + 20 * s, right - 20 * s); high(x) > 4 * s) glint_x = x, glint = 1; return; }
+        glint -= d * 1.5f;
+        if (RECT q = heap(glint_x - 5 * s, glint_x + 5 * s); area(q)) heap_draw(q), todo.push_back(q);
     }
     // ------------------------------------------------------------ a step
     void step(float d) {
@@ -114,9 +138,9 @@ struct Sky {
         bool lies = false;
         for (size_t i = 0; i < v.size(); ++i) if (was[i] = v[i].box; area(was[i])) {
             clear(was[i]);
-            if (!pile.empty() && was[i].bottom > top - 9 * s && was[i].top < top) lies = true;
+            if (!pile.empty() && was[i].bottom > upper() && was[i].top < lower()) lies = true;
         }
-        if (lies) for (auto& q : was) if (area(q) && q.bottom > top - 9 * s && q.top < top) if (RECT z = heap((float)q.left, (float)q.right); area(z)) heap_draw(z); // some of the heap went with it
+        if (lies) for (auto& q : was) if (area(q) && q.bottom > upper() && q.top < lower()) if (RECT z = heap((float)q.left, (float)q.right); area(z)) heap_draw(z); // some of the heap went with it
         for (auto& f : v) {
             float y = f.y;
             f.turn += f.spin * d, f.y += speed(f) * d, f.x += drift(f) * d;
@@ -125,6 +149,7 @@ struct Sky {
             if (!rain && f.x < -e) f.x += w + 2 * e;
             if (!rain && f.x > w + e) f.x -= w + 2 * e;
         }
+        sparkle(d);
         for (size_t i = 0; i < v.size(); ++i) {
             draw(v[i]);
             RECT a = was[i], b = v[i].box, u = both(a, b);
@@ -156,6 +181,13 @@ struct Snow {
         RECT d;
         bool there = cfg.b("snow.pile", true) && dock_of(mon, &d) && d.top < r.bottom - 8 && d.top > r.top + 200;
         sky.dock(there, (float)(d.left - r.left), (float)(d.right - r.left), (float)(d.top - r.top));
+#ifdef BARQ_PROF
+        if (float k = cfg.f("test.heap", 0); k > 0 && !sky.pile.empty() && sky.pile[sky.pile.size() / 2] < 1) { // as after a long time
+            for (size_t i = 0; i < sky.pile.size(); ++i) sky.pile[i] = sky.most(i) * k;
+            RECT q = sky.heap(sky.left, sky.right);
+            sky.heap_draw(q), sky.todo.push_back(q);
+        }
+#endif
     }
     bool open() {
         int w = r.right - r.left, hh = r.bottom - r.top;
@@ -207,6 +239,13 @@ struct Snow {
 static vector<std::unique_ptr<Snow>> snows;
 static wstring kind;    // "snow:2", "rain:1" or nothing
 static ULONGLONG next_at = ~0ull;
+static vector<HMONITOR> boards_now() { // where a screen shows itself as a board
+    vector<HMONITOR> v;
+    for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, L"BarqSurface", L"Barq board"));) if (IsWindowVisible(h)) v.push_back(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST));
+    std::sort(v.begin(), v.end());
+    return v;
+}
+static vector<HMONITOR> boarded;
 
 wstring snow_kind() { // what falls now, as the settings say
     if (!cfg.b("snow.on", false)) return L"";
@@ -219,6 +258,7 @@ void snow_build() {
     wstring where = cfg.s("snow.screen", L"main");
     if (where == L"main" && ms.size() > 1) ms.resize(1);
     if (where == L"side" && ms.size() > 1) ms.erase(ms.begin());
+    if (where == L"board") boarded = boards_now(), std::erase_if(ms, [](HMONITOR m) { return std::find(boarded.begin(), boarded.end(), m) == boarded.end(); });
     std::erase_if(snows, [&](auto& q) { // what is right already goes on falling
         MONITORINFO mi{sizeof mi};
         return std::find(ms.begin(), ms.end(), q->mon) == ms.end() || !GetMonitorInfoW(q->mon, &mi) || !EqualRect(&mi.rcMonitor, &q->r);
@@ -249,7 +289,7 @@ void snow_slow(bool rest) { // once a second: is it wanted, and does anybody loo
     SYSTEM_POWER_STATUS p{};
     rest = rest || (cfg.b("snow.bat", true) && GetSystemPowerStatus(&p) && p.ACLineStatus == 0);
     if (rest && !snows.empty()) { snows.clear(), next_at = ~0ull; return; } // nothing is kept meanwhile
-    if (!rest && snows.empty()) snow_build();
+    if (!rest && (cfg.s("snow.screen", L"main") == L"board" ? boards_now() != boarded || (snows.empty() && !boarded.empty()) : snows.empty())) snow_build();
     for (auto& q : snows) {
         bool gone = full_screen(q->mon), seen = IsWindowVisible(q->h);
         if (gone == seen) ShowWindow(q->h, gone ? SW_HIDE : SW_SHOWNOACTIVATE);
@@ -281,7 +321,7 @@ bool selftest_snow() {
             k.todo.clear();
         }
         ok &= screen == px && most > 60;
-        ok &= rain ? k.pile.empty() : *std::max_element(k.pile.begin(), k.pile.end()) > 3 && *std::max_element(k.pile.begin(), k.pile.end()) < 9;
+        ok &= rain ? k.pile.empty() : *std::max_element(k.pile.begin(), k.pile.end()) > 3 && *std::max_element(k.pile.begin(), k.pile.end()) < 14;
         for (auto& f : k.v) if (area(f.box)) k.clear(f.box);
         k.dock(false, 0, 0, 0);
         ok &= std::all_of(px.begin(), px.end(), [](uint32_t p) { return !p; }); // nothing is left behind

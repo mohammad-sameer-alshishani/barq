@@ -2,7 +2,7 @@
 // Only what is a command to its last word counts; everything else stays a search.
 #include "core.h"
 
-enum Do { NONE_, OFF, RESTART, SIGNOUT, SLEEP, LOCK, STAY, MUTE, UNMUTE, VOL, VOL_UP, VOL_DOWN, LIGHT_, LIGHT_UP, LIGHT_DOWN, TIMER, TIMER_END, MIC_OFF, MIC_ON, DIM_ON, DIM_OFF, DARK, BRIGHT, FOCUS, FOCUS_END, PLAY, PAUSE, NEXT, PREV, SHOT };
+enum Do { NONE_, OFF, RESTART, SIGNOUT, SLEEP, LOCK, STAY, MUTE, UNMUTE, VOL, VOL_UP, VOL_DOWN, LIGHT_, LIGHT_UP, LIGHT_DOWN, TIMER, TIMER_END, MIC_OFF, MIC_ON, DIM_ON, DIM_OFF, DARK, BRIGHT, FOCUS, FOCUS_END, PLAY, PAUSE, NEXT, PREV, SHOT, WCLOSE, WMIN, WMAX, WMOVE, WHIDE, OWNSET, NEWTODO, SNOW_, RAIN_, SKY_OFF, BOARD_ON, BOARD_OFF, SAY_PRAY, SAY_SKY, SAY_TIME, SONG_GO };
 struct Order { Do what = NONE_; double n = -1; long long at = 0; }; // n: per cent, or seconds of a timer. at: when, 0: now
 // Objects of a verb: "shut down the pc". They are cut off the end of what follows.
 static const struct { Do what; const wchar_t* words; } phrases[] = {
@@ -35,6 +35,22 @@ static const struct { Do what; const wchar_t* words; } phrases[] = {
     {NEXT, L"next song|next track|skip song|skip this song|الاغنية اللي بعدها|الاغنية الجاي|غير الاغنية|اغنية ثانية"},
     {PREV, L"previous song|previous track|last song again|الاغنية اللي قبلها|رجع الاغنية"},
     {SHOT, L"screenshot|take a screenshot|screen shot|لقطة شاشة|سكرين شوت|سكرينشوت|صور الشاشة|خد لقطة شاشة"},
+    {WCLOSE, L"close window|close the window|close this window|close this|سكر النافذة|سكر الشباك|سكر هالنافذة|سكر هالشباك|سكر البرنامج|سكر هالبرنامج"},
+    {WMIN, L"minimize|minimise|minimize window|minimize the window|minimize this window|minimize this|صغر النافذة|صغر الشباك|صغر البرنامج|نزل النافذة"},
+    {WMAX, L"maximize|maximise|maximize window|maximize the window|maximize this window|maximize this|كبر النافذة|كبر الشباك|كبر البرنامج"},
+    {WMOVE, L"move window|move the window|move this window|other screen|next screen|move to the other screen|move window to the other screen|move the window to the other screen|move this window to the other screen|انقل النافذة|انقل الشباك|انقل البرنامج|الشاشة الثانية|انقل النافذة للشاشة الثانية|انقل البرنامج للشاشة الثانية|ودي النافذة عالشاشة الثانية"},
+    {WHIDE, L"show desktop|show the desktop|hide windows|hide the windows|hide everything|اظهر سطح المكتب|ورجيني سطح المكتب|خبي النوافذ|خبي كل النوافذ|اخفي النوافذ|اخفي كل النوافذ"},
+    {OWNSET, L"open settings|open the settings|open barq settings|show settings|show the settings|افتح الاعدادات|افتح اعدادات|افتح اعدادات برق"},
+    {NEWTODO, L"new task|add task|add a task|new to do|add a to do|مهمة جديدة|ضيف مهمة|اضافة مهمة"},
+    {SNOW_, L"snow on|let it snow|start snow|start the snow|turn on the snow|turn the snow on|شغل الثلج|نزل الثلج|نزل ثلج"},
+    {RAIN_, L"rain on|let it rain|start rain|start the rain|turn on the rain|turn the rain on|شغل المطر|نزل المطر|نزل مطر"},
+    {SKY_OFF, L"snow off|stop snow|stop the snow|turn off the snow|turn the snow off|rain off|stop rain|stop the rain|turn off the rain|turn the rain off|طفي الثلج|وقف الثلج|طفي المطر|وقف المطر"},
+    {BOARD_ON, L"board on|show board|show the board|turn on the board|turn the board on|شغل اللوحة|اظهر اللوحة|ورجيني اللوحة"},
+    {BOARD_OFF, L"board off|hide board|hide the board|turn off the board|turn the board off|طفي اللوحة|وقف اللوحة|اخفي اللوحة|خبي اللوحة"},
+    {SAY_PRAY, L"next prayer|the next prayer|when is the next prayer|when is prayer|prayer time|prayer times|الصلاة الجاية|متى الصلاة|متى الاذان|قديش باقي للصلاة|كم باقي للصلاة|قديش باقي للاذان|كم باقي للاذان|ايمتى الصلاة|ايمتى الاذان"},
+    {SAY_SKY, L"weather now|how is the weather|what is the weather|whats the weather|كيف الجو|كيف الطقس|شو الجو|شو الطقس|حالة الطقس"},
+    {SAY_TIME, L"what time is it|what is the time|whats the time|time now|قديش الساعة|كم الساعة|الساعة كم"},
+    {SONG_GO, L"show the song|go to the song|go to the music|show the music|ورجيني الاغنية|روح على الاغنية|روح عالاغنية"},
 };
 using Words = vector<wstring>;
 static wstring join(const Words& w, size_t a, size_t b) { wstring o; for (; a < b; ++a) o += (o.empty() ? L"" : L" ") + w[a]; return o; }
@@ -135,6 +151,38 @@ static wstring span_text(double sec) {
     wstring a = h ? many(h, L"ساعة", L"ساعتين", L"ساعات") : L"", b = m ? many(m, L"دقيقة", L"دقيقتين", L"دقايق") : L"";
     return h && m ? a + L" و" + b : a + b;
 }
+static wstring answer(Do d, wstring& sub) { // what is asked, and the answer
+    if (d == SAY_TIME) return sub = date_text(ar ? L"dddd، d MMMM" : L"dddd, d MMMM"), time_text();
+    if (d == SAY_SKY) return sub = weather.ok ? weather.city : L"", weather.ok ? fmt(L"%.0f°  ·  ", weather.t) + weather_text(weather.code) : wstring(T(L"The weather is not here yet", L"الطقس لسا ما وصل"));
+    if (!pray_ready()) return sub = T(L"Settings, Panels and weather", L"بالإعدادات، اللوحات والطقس"), T(L"Choose your town first", L"اختار مدينتك أول");
+    PrayNow p = pray_now();
+    int on = p.stage ? p.cur : p.next;
+    return sub = pray_words(p), wstring(pray_name(on, p.stage || on)) + L"  ·  " + clock_text(p.m[on]);
+}
+static void window_order(Do d, HWND h) { // to the window in front
+    if (!IsWindow(h) || IsIconic(h)) return;
+    LONG st = GetWindowLongW(h, GWL_STYLE);
+    if (d == WCLOSE) PostMessageW(h, WM_SYSCOMMAND, SC_CLOSE, 0); // it may still ask whether to save
+    if (d == WMIN && st & WS_MINIMIZEBOX) ShowWindowAsync(h, SW_MINIMIZE);
+    if (d == WMAX && st & WS_MAXIMIZEBOX) ShowWindowAsync(h, IsZoomed(h) ? SW_RESTORE : SW_MAXIMIZE);
+    if (d == WMOVE) window_over(h);
+}
+void window_over(HWND h) { // to the next screen from left to right, as large as it was there
+    auto ms = screens_all();
+    auto box = [](HMONITOR m) { MONITORINFO mi{sizeof mi}; GetMonitorInfoW(m, &mi); return mi.rcWork; };
+    std::sort(ms.begin(), ms.end(), [&](HMONITOR a, HMONITOR b) { return box(a).left < box(b).left; });
+    auto at = std::find(ms.begin(), ms.end(), MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST));
+    WINDOWPLACEMENT p{sizeof p};
+    if (ms.size() < 2 || at == ms.end() || !GetWindowPlacement(h, &p)) return;
+    RECT a = box(*at), b = box(at + 1 == ms.end() ? ms[0] : at[1]), r{};
+    bool big = IsZoomed(h);
+    if (big) ShowWindow(h, SW_RESTORE);
+    GetWindowRect(h, &r);
+    int w = std::min(r.right - r.left, b.right - b.left), hh = std::min(r.bottom - r.top, b.bottom - b.top);
+    auto place = [](int x, int from, int room, int to, int have, int size) { return to + std::clamp((int)((x - from) * (double)std::max(0, have - size) / std::max(1, room - size)), 0, std::max(0, have - size)); };
+    SetWindowPos(h, nullptr, place(r.left, a.left, a.right - a.left, b.left, b.right - b.left, w), place(r.top, a.top, a.bottom - a.top, b.top, b.bottom - b.top, hh), w, hh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    if (big) ShowWindowAsync(h, SW_SHOWMAXIMIZED);
+}
 bool order_typed(const wstring& q, wstring& name, wstring& sub, wchar_t& ic, bool& sure, bool any) {
     Order o;
     if (q.empty() || !(any || cfg.b("start.orders", true)) || !order_now(q, o)) return false;
@@ -171,6 +219,20 @@ bool order_typed(const wstring& q, wstring& name, wstring& sub, wchar_t& ic, boo
     case PAUSE: say(0xE769, L"Pause the music", L"وقف الموسيقى"); break;
     case NEXT: say(0xE893, L"Next song", L"الأغنية اللي بعدها"); break;
     case PREV: say(0xE892, L"Previous song", L"الأغنية اللي قبلها"); break;
+    case WCLOSE: say(0xE711, L"Close the window in front", L"سكّر النافذة اللي قدامك"); break;
+    case WMIN: say(0xE738, L"Minimise the window in front", L"صغّر النافذة اللي قدامك"); break;
+    case WMAX: say(0xE739, L"Maximise the window in front, or back", L"كبّر النافذة اللي قدامك، أو رجّعها"); break;
+    case WMOVE: say(0xE7C4, L"Window to the next screen", L"النافذة للشاشة اللي بعدها"); break;
+    case WHIDE: say(0xE8FC, L"Hide all windows, or bring them back", L"خبّي كل النوافذ، أو رجّعها"); break;
+    case OWNSET: say(0xE713, L"Barq settings", L"إعدادات برق"); break;
+    case NEWTODO: say(0xE73E, L"Write a new task", L"اكتب مهمة جديدة"); break;
+    case SNOW_: say(0xEA38, L"Let it snow", L"نزّل الثلج"); break;
+    case RAIN_: say(0xE945, L"Let it rain", L"نزّل المطر"); break;
+    case SKY_OFF: say(0xE706, L"Stop the snow and the rain", L"وقف الثلج والمطر"); break;
+    case BOARD_ON: say(0xE7F4, L"Show the board on the empty screen", L"شغّل اللوحة عالشاشة الفاضية"); break;
+    case BOARD_OFF: say(0xE7F4, L"Switch the board off", L"طفّي اللوحة"); break;
+    case SAY_PRAY: case SAY_SKY: case SAY_TIME: ic = o.what == SAY_PRAY ? 0xE823 : o.what == SAY_SKY ? 0xE706 : 0xE823, name = answer(o.what, sub); break;
+    case SONG_GO: say(0xE8D6, L"To the program that plays", L"روح عالبرنامج اللي مشغّل الصوت"); break;
     default: say(0xE722, L"Screenshot", L"لقطة شاشة");
     }
     if (o.at) sub = fmt(T(L"In %s, at %s", L"بعد %s، الساعة %s"), span_text((double)((o.at - clock_now() + 59) / 60 * 60)).c_str(), clock_text((int)(o.at % 86400 / 60)).c_str());
@@ -192,8 +254,18 @@ void order_go(const wstring& q) {
     if (o.what == FOCUS_END) { if (timer_.on && timer_.focus) timer_start(0, false); return; }
     if (o.what == DIM_ON || o.what == DIM_OFF) return cfg.set("dim.on", o.what == DIM_ON);
     if (o.what == STAY) return off_cancel();
+    if (o.what == OWNSET) return settings_open();
+    if (o.what == NEWTODO) return panel_todo();
+    if (o.what == SNOW_ || o.what == RAIN_) return cfg.set("snow.what", wstring(o.what == SNOW_ ? L"snow" : L"rain")), cfg.set("snow.on", true);
+    if (o.what == SKY_OFF) return cfg.set("snow.on", false);
+    if (o.what == BOARD_ON || o.what == BOARD_OFF) return cfg.set("side.on", o.what == BOARD_ON);
+    if (o.what == SAY_PRAY || o.what == SAY_SKY || o.what == SAY_TIME) { wstring b, a = answer(o.what, b); return note_say({L"", (wchar_t)(o.what == SAY_SKY ? 0xE706 : 0xE823), a, b, {0, 0, 0, 0}, true}, 6000, true); }
+    if (o.what == SONG_GO) { song_go(); return; }
     int what = o.what == OFF ? 3 : o.what == RESTART ? 2 : o.what == SIGNOUT ? 4 : o.what == SLEEP ? 1 : 0;
     if (o.at) return off_in((int)std::max(1ll, (o.at - clock_now() + 59) / 60), what);
+#ifdef BARQ_PROF
+    if (cfg.b("test.win", false) && o.what >= WCLOSE && o.what <= WMOVE) return window_order(o.what, fg); // a window of the test itself
+#endif
     if (only_said(fmt(L"order %d %.0f", (int)o.what, o.n))) return; // the rest reaches beyond Barq
     switch (o.what) {
     case OFF: case RESTART: case SIGNOUT: case SLEEP: case LOCK: return power(what);
@@ -208,6 +280,8 @@ void order_go(const wstring& q) {
     case NEXT: return media_cmd(1);
     case PREV: return media_cmd(-1);
     case SHOT: return shot_open();
+    case WCLOSE: case WMIN: case WMAX: case WMOVE: return window_order(o.what, fg);
+    case WHIDE: return hide_all();
     default: return;
     }
 }
@@ -234,13 +308,15 @@ bool selftest_orders() {
         {L"cancel the shutdown", STAY, -1, 0}, {L"mute", MUTE, -1, 0}, {L"Unmute", UNMUTE, -1, 0}, {L"volume 30", VOL, 30, 0}, {L"volume to 45%", VOL, 45, 0}, {L"set the volume to thirty", VOL, 30, 0}, {L"volume twenty five", VOL, 25, 0}, {L"volume max", VOL, 100, 0}, {L"volume 0", VOL, 0, 0}, {L"volume up", VOL_UP, -1, 0}, {L"turn the volume up to 50", VOL, 50, 0}, {L"louder", VOL_UP, -1, 0},
         {L"timer 10", TIMER, 600, 0}, {L"timer 10 minutes", TIMER, 600, 0}, {L"set a timer for 1h30m", TIMER, 5400, 0}, {L"10 minute timer", TIMER, 600, 0}, {L"timer 45 seconds", TIMER, 45, 0}, {L"timer half an hour", TIMER, 1800, 0}, {L"stop the timer", TIMER_END, -1, 0},
         {L"dim", DIM_ON, -1, 0}, {L"dim off", DIM_OFF, -1, 0}, {L"dark", DARK, -1, 0}, {L"dark mode", DARK, -1, 0}, {L"light mode", BRIGHT, -1, 0}, {L"brightness 60", LIGHT_, 60, 0}, {L"set brightness to 60 percent", LIGHT_, 60, 0}, {L"mute the mic", MIC_OFF, -1, 0}, {L"focus", FOCUS, -1, 0}, {L"pause", PAUSE, -1, 0}, {L"next song", NEXT, -1, 0}, {L"screenshot", SHOT, -1, 0},
+        {L"close window", WCLOSE, -1, 0}, {L"Minimize", WMIN, -1, 0}, {L"move the window to the other screen", WMOVE, -1, 0}, {L"open barq settings", OWNSET, -1, 0}, {L"open settings", OWNSET, -1, 0}, {L"turn off the snow", SKY_OFF, -1, 0}, {L"let it rain", RAIN_, -1, 0}, {L"what time is it", SAY_TIME, -1, 0}, {L"next prayer", SAY_PRAY, -1, 0},
+        {L"سكّر النافذة", WCLOSE, -1, 0}, {L"انقل النافذة للشاشة الثانية", WMOVE, -1, 0}, {L"شغّل الثلج", SNOW_, -1, 0}, {L"طفّي اللوحة", BOARD_OFF, -1, 0}, {L"قديش الساعة؟", SAY_TIME, -1, 0}, {L"كيف الجو", SAY_SKY, -1, 0}, {L"مهمة جديدة", NEWTODO, -1, 0},
         {L"طفّي بعد ساعة", OFF, -1, 3600}, {L"طفي الجهاز", OFF, -1, 0}, {L"طفّي الكمبيوتر بعد نص ساعة", OFF, -1, 1800}, {L"بعد ساعة طفي الجهاز", OFF, -1, 3600}, {L"بعد ساعتين ونص طفّي", OFF, -1, 9000}, {L"طفي الجهاز الساعة 11 بالليل", OFF, -1, 3 * 3600}, {L"اطفي بعد ١٠ دقايق لو سمحت", OFF, -1, 600}, {L"إيقاف التشغيل", OFF, -1, 0},
         {L"أعد التشغيل", RESTART, -1, 0}, {L"إعادة تشغيل الجهاز", RESTART, -1, 0}, {L"تسجيل الخروج", SIGNOUT, -1, 0}, {L"نام", SLEEP, -1, 0}, {L"نام بعد ربع ساعة", SLEEP, -1, 900}, {L"اقفل", LOCK, -1, 0}, {L"اقفل الجهاز", LOCK, -1, 0}, {L"لا تطفي", STAY, -1, 0},
         {L"اكتم", MUTE, -1, 0}, {L"اكتم الصوت", MUTE, -1, 0}, {L"طفي الصوت", MUTE, -1, 0}, {L"رجّع الصوت", UNMUTE, -1, 0}, {L"الصوت 30", VOL, 30, 0}, {L"الصوت على ٥٠٪", VOL, 50, 0}, {L"خلّي الصوت خمسة وعشرين بالمية", VOL, 25, 0}, {L"حط الصوت ل40", VOL, 40, 0}, {L"علّي الصوت", VOL_UP, -1, 0}, {L"وطّي الصوت", VOL_DOWN, -1, 0}, {L"الصوت للآخر", VOL, 100, 0},
         {L"مؤقت 10", TIMER, 600, 0}, {L"مؤقت ربع ساعة", TIMER, 900, 0}, {L"حط مؤقت ل10 دقايق", TIMER, 600, 0}, {L"تايمر 5 دقايق", TIMER, 300, 0}, {L"مؤقت خمس دقايق", TIMER, 300, 0}, {L"وقّف المؤقت", TIMER_END, -1, 0}, {L"عتّم", DIM_ON, -1, 0}, {L"غامق", DARK, -1, 0}, {L"الوضع الفاتح", BRIGHT, -1, 0},
         {L"السطوع 60", LIGHT_, 60, 0}, {L"إضاءة الشاشة 40%", LIGHT_, 40, 0}, {L"اكتم المايك", MIC_OFF, -1, 0}, {L"افتح المايك", MIC_ON, -1, 0}, {L"ركّز", FOCUS, -1, 0}, {L"وقّف الموسيقى", PAUSE, -1, 0}, {L"لقطة شاشة", SHOT, -1, 0},
     };
-    static const wchar_t* no[] = {L"", L"shut", L"how to shut down", L"shut down button", L"shut down 10", L"restart 5", L"restart game", L"reboot movie", L"sleep music", L"sleep 8", L"sleeping dogs", L"lock picking", L"lock screen wallpaper", L"lock in an hour", L"mute swan", L"volume", L"volume 300", L"volume -5", L"volume 30 manga", L"volume control",
+    static const wchar_t* no[] = {L"", L"snow", L"weather", L"close", L"snow white", L"board games", L"settings", L"next screening", L"الثلج", L"سطح المكتب", L"shut", L"how to shut down", L"shut down button", L"shut down 10", L"restart 5", L"restart game", L"reboot movie", L"sleep music", L"sleep 8", L"sleeping dogs", L"lock picking", L"lock screen wallpaper", L"lock in an hour", L"mute swan", L"volume", L"volume 300", L"volume -5", L"volume 30 manga", L"volume control",
         L"sound blaster", L"timer", L"timer 0", L"timer app", L"timer 10 songs", L"timer 99999", L"dark souls", L"darktable", L"light", L"lightroom", L"brightness", L"brightness 101", L"focus tree", L"next", L"play", L"screenshot tool", L"turn off notifications", L"turn off wifi", L"shut down every day at 5", L"in an hour", L"remind me in an hour to shut down", L"sign out of google",
         L"طفي اللمبة", L"طفي النار بعد ساعة", L"كيف اطفي الجهاز", L"طفي 10", L"نام الولد", L"نام بكير", L"اقفل الباب", L"اكتم السر", L"الصوت", L"الصوت والصورة", L"الصوت 300", L"صوت المطر", L"مؤقت", L"مؤقت المطبخ", L"السطوع", L"غامق وفاتح", L"ركز معي", L"ذكرني بعد ساعة اطفي الجهاز", L"بعد ساعة", L"وقف", L"فاتح"};
     bool ok = true;

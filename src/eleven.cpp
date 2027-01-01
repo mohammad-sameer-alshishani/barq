@@ -19,7 +19,7 @@ void eleven_changed(const string& k) {
     if (is("line.")) line_sync();
     if (is("nest.")) nest_changed();
 }
-void eleven_windows() { nest_windows(); }
+void eleven_windows() { nest_windows(), pip_windows(); }
 void eleven_key(int n) { if (n == 440) pip_key(); if (n == 441 || n == 442) line_key(n); }
 void eleven_end() { pip_end(), nest_end(), line_end(), fresh_end(); }
 bool eleven_go(const wstring& w) {

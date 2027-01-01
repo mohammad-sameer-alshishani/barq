@@ -166,6 +166,7 @@ static void quit() {
     PostQuitMessage(0);
 }
 
+static bool build_anew = false; // the screens themselves changed
 static LRESULT CALLBACK host_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == shell_msg && shell_msg) {
         int c = (int)(w & 0x7fff);
@@ -186,7 +187,7 @@ static LRESULT CALLBACK host_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         else if (w == T_WINS) windows_changed();
         else if (w == T_WALL) wall_load(), touch_all(), glass_refresh();
         else if (w == T_ALL) touch_all();
-        else if (w == T_BUILD) shell_build(), live_sync();
+        else if (w == T_BUILD) shell_build(build_anew), build_anew = false, live_sync();
         else if (w == T_SAVE) cfg.save(), live_sync();
         else if (w == T_TRIM) trim();
         else if (w == T_CALM) { // a window was opened: most of the memory was only for that moment
@@ -256,7 +257,7 @@ static LRESULT CALLBACK host_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SETTINGCHANGE:
         if (w == SPI_SETDESKWALLPAPER || (l && !wcscmp((PCWSTR)l, L"ImmersiveColorSet"))) SetTimer(h, T_WALL, 700, nullptr);
         return 0;
-    case WM_DISPLAYCHANGE: more_screens(), SetTimer(h, T_WALL, 500, nullptr), SetTimer(h, T_BUILD, 900, nullptr), SetTimer(h, T_CARDS, 1000, nullptr); return 0;
+    case WM_DISPLAYCHANGE: build_anew = true, more_screens(), SetTimer(h, T_WALL, 500, nullptr), SetTimer(h, T_BUILD, 900, nullptr), SetTimer(h, T_CARDS, 1000, nullptr); return 0;
     case WM_WTSSESSION_CHANGE:
         if (w == WTS_SESSION_LOCK) locked = true, calm_end();
         if (w == WTS_SESSION_UNLOCK) locked = false, touch_all();
@@ -540,6 +541,8 @@ static int selftest() {
     extern bool selftest_fit();
     check(selftest_fit(), "games without a frame: pushed down by the bar is told from put there by hand");
     extern bool selftest_pip(), selftest_nest(), selftest_line(), selftest_lately(), selftest_fresh();
+    extern bool selftest_twelve();
+    check(selftest_twelve(), "songs: the window of who plays it");
     check(selftest_pip(), "small live windows: any shape stays on its screen");
     check(selftest_nest(), "programs at their home: broken lists, smaller screens");
     check(selftest_line(), "copying one after another: what is told, and what is the same");

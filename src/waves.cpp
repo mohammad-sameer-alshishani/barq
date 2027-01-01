@@ -7,7 +7,15 @@ static constexpr UINT_PTR T_WAVES = 241, T_SONG = 242;
 // ================================================================ the bars
 static constexpr int BARS = 5;
 static constexpr float BAR = 3, GAP = 2.6f;
-struct Waves { float h[BARS]{}, turn[BARS]{.3f, 2.1f, 4.0f, 5.2f, 1.2f}, top = .05f, slow = 0, quiet = 0; };
+struct Waves {
+    float h[BARS]{}, turn[BARS]{.3f, 2.1f, 4.0f, 5.2f, 1.2f}, top = .05f, slow = 0, quiet = 0;
+    float at(int i, int n) const { // of more bars than five, each one between two of them and a little beside their time
+        if (n <= BARS) return h[i % BARS];
+        float a = h[(i * 3) % BARS], b = h[(i * 3 + 1) % BARS], p = (i + .5f) / n, hill = .55f + .45f * sinf(p * 3.14159f);
+        return std::clamp((a * .62f + b * .38f) * (.72f + .28f * sinf(turn[i % BARS] + i * 1.9f)) * hill * 1.18f, 0.f, 1.f);
+    }
+};
+static float wide_of(int n) { return n * BAR + (n - 1) * GAP; }
 // One number for all bars: each one swings in its own time, louder ones higher, and a beat lifts them together.
 static bool waves_step(Waves& w, float level, float dt) { // false: they lie still
     static const float pace[BARS] = {7.3f, 9.1f, 6.1f, 10.3f, 8.2f}, part_[BARS] = {.72f, .92f, 1, .86f, .66f};
@@ -43,15 +51,16 @@ static float heard() {
 float test_loud = 0;
 static unsigned painted = 0, looked = 0;
 #endif
+bool waves_board() { return cfg.b("side.on", false) && cfg.b("side.waves", true) && cfg.b("look.motion", true) && song_like(media, GetTickCount64()); }
 float waves_room() { return cfg.b("island.waves", false) && cfg.b("look.motion", true) && song_like(media, GetTickCount64()) ? BARS * BAR + (BARS - 1) * GAP + 9 : 0; }
 // Painting the whole island for a few bars would be a waste many times a second. So its picture is kept without
 // them where they stand, and they alone are drawn over that.
-namespace { struct Spot { float x, cy, h; Col c; bool now = false, there = false; RECT r{}; vector<unsigned> below; }; }
+namespace { struct Spot { float x, cy, h; Col c; int n = BARS; bool now = false, there = false; RECT r{}; vector<unsigned> below; }; }
 static std::map<Surface*, Spot> spots;
-void waves_paint(Surface& u, float x, float cy, float h, Col c) {
+void waves_paint(Surface& u, float x, float cy, float h, Col c, int n) {
     if (demo) for (int i = 0; i < BARS; ++i) waves.h[i] = std::initializer_list<float>{.45f, .8f, 1, .6f, .35f}.begin()[i];
     auto& p = spots[&u];
-    p.x = u.rtl ? u.W() - x - (BARS * BAR + (BARS - 1) * GAP) : x, p.cy = cy, p.h = h, p.c = c, p.now = true;
+    p.x = u.rtl ? u.W() - x - wide_of(n) : x, p.cy = cy, p.h = h, p.c = c, p.n = n, p.now = true;
 }
 void waves_over(Surface& u, bool again) {
     auto e = spots.find(&u);
@@ -63,17 +72,19 @@ void waves_over(Surface& u, bool again) {
     if (!px) return;
     const float s = u.s;
     if (!again) {
-        p.r = {std::clamp((LONG)std::floor(p.x * s) - 1, 0l, (LONG)u.pw), std::clamp((LONG)std::floor((p.cy - p.h / 2) * s) - 1, 0l, (LONG)u.ph), std::clamp((LONG)std::ceil((p.x + BARS * BAR + (BARS - 1) * GAP) * s) + 1, 0l, (LONG)u.pw), std::clamp((LONG)std::ceil((p.cy + p.h / 2) * s) + 1, 0l, (LONG)u.ph)};
+        p.r = {std::clamp((LONG)std::floor(p.x * s) - 1, 0l, (LONG)u.pw), std::clamp((LONG)std::floor((p.cy - p.h / 2) * s) - 1, 0l, (LONG)u.ph), std::clamp((LONG)std::ceil((p.x + wide_of(p.n)) * s) + 1, 0l, (LONG)u.pw), std::clamp((LONG)std::ceil((p.cy + p.h / 2) * s) + 1, 0l, (LONG)u.ph)};
         p.below.clear();
         for (LONG y = p.r.top; y < p.r.bottom; ++y) p.below.insert(p.below.end(), px + y * u.pw + p.r.left, px + y * u.pw + p.r.right);
     }
     const unsigned* b = p.below.data();
+    vector<float> hs(p.n);
+    for (int i = 0; i < p.n; ++i) hs[i] = waves.at(i, p.n);
     for (LONG y = p.r.top; y < p.r.bottom; ++y) for (LONG x = p.r.left; x < p.r.right; ++x) {
         unsigned q = *b++;
         float fx = (x + .5f) / s - p.x;
-        int i = std::clamp((int)std::floor((fx + GAP / 2) / (BAR + GAP)), 0, BARS - 1);
-        float z = BAR + (p.h - BAR) * waves.h[i], dx = fx - i * (BAR + GAP) - BAR / 2, dy = std::max(0.f, std::abs((y + .5f) / s - p.cy) - (z - BAR) / 2);
-        float k = std::clamp((BAR / 2 - std::sqrt(dx * dx + dy * dy)) * s + .5f, 0.f, 1.f) * p.c.a * (.55f + .45f * std::min(1.f, waves.h[i] * 3)); // how much of this pixel is bar
+        int i = std::clamp((int)std::floor((fx + GAP / 2) / (BAR + GAP)), 0, p.n - 1);
+        float z = BAR + (p.h - BAR) * hs[i], dx = fx - i * (BAR + GAP) - BAR / 2, dy = std::max(0.f, std::abs((y + .5f) / s - p.cy) - (z - BAR) / 2);
+        float k = std::clamp((BAR / 2 - std::sqrt(dx * dx + dy * dy)) * s + .5f, 0.f, 1.f) * p.c.a * (.55f + .45f * std::min(1.f, hs[i] * 3)); // how much of this pixel is bar
         if (k > 0) {
             float a = (q >> 24) / 255.f; // beside the island there is nothing to stand on
             auto ch = [&](int sh, float v) { return (unsigned)std::lround((q >> sh & 255) * (1 - k) + v * 255 * a * k) << sh; };
@@ -83,10 +94,14 @@ void waves_over(Surface& u, bool again) {
     }
     if (again) u.push(&p.r);
 }
+static bool all_wave(bool draw) { // whoever shows them: the islands, the board
+    bool any = waves_room() && islands_wave(draw);
+    return (waves_board() && sides_wave(draw)) || any;
+}
 static void CALLBACK wave_beat(HWND, UINT, UINT_PTR, DWORD) {
-    if (!waves_room() || waves_hold || play.on || calm_on || !islands_wave(false)) { // nobody sees them
+    if (waves_hold || play.on || calm_on || !all_wave(false)) { // nobody sees them
         KillTimer(host, T_WAVES), wave_on = false;
-        if (!lying) lying = true, waves = {}, islands_wave(true);
+        if (!lying) lying = true, waves = {}, islands_wave(true), sides_wave(true);
         return;
     }
     ULONGLONG n = GetTickCount64();
@@ -97,7 +112,7 @@ static void CALLBACK wave_beat(HWND, UINT, UINT_PTR, DWORD) {
 #endif
     bool live = waves_step(waves, heard(), dt);
     if (live || !lying) {
-        islands_wave(true);
+        all_wave(true);
 #ifdef BARQ_PROF
         ++painted;
 #endif
@@ -105,7 +120,7 @@ static void CALLBACK wave_beat(HWND, UINT, UINT_PTR, DWORD) {
     if (live == lying) lying = !live, SetTimer(host, T_WAVES, live ? 45 : 250, wave_beat); // silent: only a look now and then whether it goes on
 }
 static void waves_sync() {
-    if (demo || wave_on || !waves_room() || waves_hold || play.on || calm_on || !islands_wave(false)) return;
+    if (demo || wave_on || waves_hold || play.on || calm_on || !all_wave(false)) return;
     wave_on = true, lying = true, wave_at = GetTickCount64(), SetTimer(host, T_WAVES, 45, wave_beat);
 }
 void waves_rows(Surface&, Rows& s) {

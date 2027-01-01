@@ -441,6 +441,8 @@ struct Island : Surface {
             img(media.art.Get(), {r.x + 14, r.y + 14, 64, 64}, 15 * th.radius, a);
             if (!media.art) fill({r.x + 14, r.y + 14, 64, 64}, 15 * th.radius, th.fill), glyph(0xE8D6, {r.x + 14, r.y + 14, 64, 64}, 24, d);
             int vol = here >= 0 ? pg[here].vol : -1;
+            hit(id("islgo"), {r.x + 14, r.y + 14, 64, 64}, [](const Ev& e) { if (e.kind == CLICK) song_go(); }, CLICK, T(L"To the program that plays it", L"روح عالبرنامج اللي مشغّلها"));
+            hit(id("islgo2"), {r.x + 88, r.y + 13, r.w - 196, 42}, [](const Ev&) { song_go(); });
             if (pg.size() > 1) { // whose song it is
                 Rc q{r.x + 60, r.y + 60, 24, 24};
                 if (auto* p = icon(vol >= 0 ? vols[vol].path : media.app)) fill(q, 8, fade(rgb(0x101014), .9f * a)), img(p, q.in(3), 0, a);
@@ -473,6 +475,7 @@ struct Island : Surface {
             fill(q, 15 * th.radius, fade(th.fill, a));
             if (auto* p = icon(isl_app)) img(p, q.in(12), 0, a);
             else glyph(0xE767, q, 24, d);
+            hit(id("islapgo"), {q.x, q.y, r.w - 130, q.h}, [](const Ev&) { sound_go(isl_app); }, CLICK, T(L"To this program", L"روح عالبرنامج"));
             text(here >= 0 ? pg[here].vol >= 0 ? vols[pg[here].vol].name : L"" : L"", {r.x + 92, r.y + 22, r.w - 200, 22}, 15, t, LEFT, 650);
             text(here >= 0 ? T(L"Makes a sound", L"طالع منه صوت") : T(L"Quiet now", L"سكت هسا"), {r.x + 92, r.y + 43, r.w - 200, 20}, 13, d);
             text(now, {r.r() - 90, r.y + 14, 74, 22}, 14, t, RIGHT, 700);
@@ -559,8 +562,11 @@ struct Dock : Surface {
     Rc room;
     uint64_t peeked = 0;
     wstring sig;
+    static constexpr const wchar_t* OWN = L"barq:own"; // the place of Barq's own windows
+    bool own_any = false, own_on = false;
     bool veil = false;
     bool settled = true; // the room it keeps begins at the very edge of the screen
+    bool roomy = false;  // it keeps room for itself
     int tries = 0;
     static float size() { return cfg.f("dock.size", 44); }
     static float pad() { return 8; }
@@ -575,6 +581,14 @@ struct Dock : Surface {
             if (i == items.end()) items.push_back({{app_name(w), w.path, L"", w.key, L""}}), i = items.end() - 1;
             i->win.push_back(w.h), i->on |= w.h == fg, i->flash |= w.flash;
         }
+        own_on = own_any = false;
+        if (HWND f = GetForegroundWindow(); !demo) for (HWND w : own_windows()) { // the settings and whatever else of Barq is open
+            if (here && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) != mon) continue;
+            if (!own_any) items.push_back({{T(L"Barq", L"برق"), exe_path(), L"", OWN, L""}});
+            own_any = true, items.back().win.push_back(w), own_on |= w == f;
+        }
+        if (own_any) items.back().on = own_on;
+        if (own_on) for (auto& i : items) if (i.app.key != OWN) i.on = false;
         wstring g = fmt(L"%d %d %d %.2f %.0f %.2f", strip.left, strip.right, strip.bottom, s, size(), cfg.f("dock.mag", .45f));
         for (auto& i : items) g += i.app.key + fmt(L"%d%d%d%d|", i.pin, (int)i.win.size(), i.on, i.flash);
         if (g == sig) return; // a new title alone changes nothing here
@@ -611,13 +625,17 @@ struct Dock : Surface {
     void use(const DockItem& i, const Ev& e) {
         peek_hide(true);
         if (e.kind == CLICK && dockdir_is(i.app) && cfg.b("dock.folders", true)) return dockdir_open(i.app, e.rect, mon);
+        const bool own = i.app.key == OWN;
+        if (own && e.kind == MCLICK) return;
         if (i.win.empty() || e.kind == MCLICK) {
             bounce[i.app.key] = GetTickCount64();
             App a = i.app;
             launch(a);
             return;
         }
-        auto at = std::find(i.win.begin(), i.win.end(), fg);
+        HWND fg = own ? GetForegroundWindow() : ::fg;
+        if (!own && own_window(GetForegroundWindow())) fg = nullptr; // one of Barq's own stands in front of it
+        auto at = fg && !IsIconic(fg) ? std::find(i.win.begin(), i.win.end(), fg) : i.win.end(); // one that was just put away is not in front any more
         if (e.kind == WHEEL) { if (i.win.size() > 1) activate(i.win[at == i.win.end() ? 0 : (at - i.win.begin() + (e.wheel < 0 ? 1 : i.win.size() - 1)) % i.win.size()]); return; }
         if (at == i.win.end()) activate(i.win[0]);
         else if (i.win.size() > 1) activate(i.win[(at - i.win.begin() + 1) % i.win.size()]);
@@ -630,6 +648,15 @@ struct Dock : Surface {
     void menu(DockItem i, POINT p) {
         peek_hide(true);
         vector<std::pair<int, wstring>> v;
+        if (i.app.key == OWN) {
+            for (size_t n = 0; n < i.win.size(); ++n) { wchar_t t[64]{}; GetWindowTextW(i.win[n], t, 60), v.push_back({100 + (int)n, t}); }
+            v.push_back({0, L""}), v.push_back({11, T(L"Barq settings", L"إعدادات برق")}), v.push_back({4, i.win.size() > 1 ? T(L"Close all windows", L"إغلاق كل النوافذ") : T(L"Close", L"إغلاق")});
+            int r = popup(host, p, v);
+            if (r >= 100) activate(i.win[r - 100]);
+            if (r == 11) settings_open();
+            if (r == 4) for (HWND w : i.win) PostMessageW(w, WM_CLOSE, 0, 0);
+            return;
+        }
         auto late = lately(i.app, i.win, 6);
         for (size_t n = 0; n < late.size(); ++n) { wstring t = shelf_name(late[n]); v.push_back({200 + (int)n, L"\u200E" + (t.size() > 48 ? t.substr(0, 30) + L"…" + t.substr(t.size() - 15) : t.empty() ? late[n] : t)}); }
         if (!late.empty()) v.push_back({0, L""});
@@ -723,7 +750,8 @@ struct Dock : Surface {
                 Rc g = r.in(z * .06f);
                 fill(g, g.h * .28f * th.radius, mix(th.accent, rgb(0xffffff), .10f * hov(k)));
                 glyph(0xE945, g, g.h * .56f, th.on_accent);
-                hit(k, {px_, by, w, low}, [m = mon](const Ev& e) { if (e.kind == RCLICK) send_keys({VK_LWIN, 'X'}); else panel_open(L"start", e.rect, m); }, CLICK | RCLICK, T(L"Start", L"ابدأ"));
+                if (own_any) { float dw = to(k ^ 99, own_on ? 16.f : 5.f, 22); fill({px_ + w / 2 - dw / 2, by + B - 6.5f, dw, 3.5f}, 2, own_on ? th.accent : fade(th.text, .55f)); }
+                hit(k, {px_, by, w, low}, [m = mon](const Ev& e) { if (e.kind == RCLICK) start_menu(e.screen); else panel_open(L"start", e.rect, m); }, CLICK | RCLICK, T(L"Start", L"ابدأ"));
                 if (arranging) hit(k, {px_, by, w, low}, nullptr), arrange_badge(*this, id("startx"), r.x - 5, r.y - 5, [] { cfg.set("dock.start", false); });
             } else if (q.kind == 3) {
                 static const wstring bin = L"::{645FF040-5081-101B-9F08-00AA002F954E}";
@@ -758,7 +786,7 @@ struct Dock : Surface {
                 hit(k, {px_, by - 6, w, low + 6}, [this, i, x](const Ev& e) {
                     if (e.kind == DOWN) { grab = {e.x, e.y}; return; }
                     if (e.kind == DRAG) {
-                        if ((i.pin || arranging) && std::hypot(e.x - grab.x, e.y - grab.y) > 9) peek_hide(true), carry_begin({2, false, false, i.app.key, i.app.name, i.app, 0, this}, e.screen);
+                        if ((i.pin || arranging) && i.app.key != OWN && std::hypot(e.x - grab.x, e.y - grab.y) > 9) peek_hide(true), carry_begin({2, false, false, i.app.key, i.app.name, i.app, 0, this}, e.screen);
                         return;
                     }
                     if (e.kind == RCLICK) menu(i, e.screen);
@@ -864,51 +892,54 @@ static wstring screen_name(HMONITOR m) {
     GetMonitorInfoW(m, &mi);
     return mi.szDevice;
 }
-void shell_build() {
+// What is right already stays where it is: a larger dock is no reason for the bar to go and come back.
+void shell_build(bool anew) {
     if (demo) return;
     peek_hide(true);
-    for (auto& s : screens)
-        for (Surface* x : {(Surface*)s.bar, (Surface*)s.isl, (Surface*)s.dock})
-            if (x) unreserve(x->h), x->hide(), x->dead = true;
-    screens.clear();
+    auto drop = [](auto*& x) { if (x) unreserve(x->h), x->hide(), x->dead = true, x = nullptr; };
     vector<HMONITOR> ms;
     EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM l) -> BOOL { ((vector<HMONITOR>*)l)->push_back(m); return TRUE; }, (LPARAM)&ms);
+    for (auto& s : screens) if (anew || std::find(ms.begin(), ms.end(), s.m) == ms.end()) drop(s.bar), drop(s.isl), drop(s.dock), s.m = nullptr;
+    std::erase_if(screens, [](auto& s) { return !s.m; });
     wstring where_bar = cfg.s("bar.screens", L"all"), where_dock = cfg.s("dock.screens", L"all");
     for (HMONITOR m : ms) {
-        Screen sc{m};
+        auto old = std::find_if(screens.begin(), screens.end(), [&](auto& s) { return s.m == m; });
+        if (old == screens.end()) screens.push_back({m}), old = screens.end() - 1;
+        Screen& sc = *old;
         MONITORINFO mi{sizeof mi};
         GetMonitorInfoW(m, &mi);
         bool main = mi.dwFlags & MONITORINFOF_PRIMARY;
         RECT r = mi.rcMonitor;
         float s = dpi_of(m);
         auto ok = [&](const wstring& w) { return w == L"all" || (w == L"main" && main) || (w == L"side" && !main); };
-        if (ok(where_bar) && cfg.b("bar.on", true)) {
-            int full = (int)((bar_h() + 2 * gap_top) * s);
-            sc.bar = new Bar;
-            sc.bar->mon = m, sc.bar->s = s;
-            sc.bar->create(true);
+        auto there = [&](auto*& x, bool want, bool topmost, const wchar_t* title) { // true: it is a new one
+            if (!want) return drop(x), false;
+            if (x) return false;
+            x = new std::remove_reference_t<decltype(*x)>, x->mon = m, x->s = s, x->create(topmost, title);
+            return true;
+        };
+        bool fresh = there(sc.bar, ok(where_bar) && cfg.b("bar.on", true), true, L"Barq");
+        if (int full = (int)((bar_h() + 2 * gap_top) * s); sc.bar && (fresh || sc.bar->ph != full)) {
             sc.bar->place(r.left, r.top, r.right - r.left, full);
             reserve(sc.bar->h, m, ABE_TOP, full - (int)(gap_top / 2 * s), nullptr);
-            sc.bar->show();
+            fresh && !sc.full ? sc.bar->show() : sc.bar->touch();
         }
-        if (ok(where_bar) && cfg.b("island.on", true)) {
-            sc.isl = new Island;
-            sc.isl->mon = m, sc.isl->s = s;
-            sc.isl->create(true);
+        if (there(sc.isl, ok(where_bar) && cfg.b("island.on", true), true, L"Barq")) {
             int w = (int)(460 * s);
             sc.isl->place((r.left + r.right - w) / 2, r.top, w, (int)(170 * s));
-            sc.isl->show(), shelf_open_for(sc.isl);
-        }
-        if (ok(where_dock) && cfg.b("dock.on", true)) {
-            sc.dock = new Dock;
-            sc.dock->mon = m, sc.dock->s = s;
-            sc.dock->create(true, L"Barq dock"), dockdir_take(sc.dock);
-            sc.dock->strip = r;
-            if (cfg.s("dock.mode", L"smart") == L"always") sc.dock->keep_room();
-            sc.dock->build();
-            sc.dock->show();
-        }
-        screens.push_back(sc);
+            if (!sc.full) sc.isl->show();
+            shelf_open_for(sc.isl);
+        } else if (sc.isl) sc.isl->touch();
+        fresh = there(sc.dock, ok(where_dock) && cfg.b("dock.on", true), true, L"Barq dock");
+        if (!sc.dock) continue;
+        if (fresh) dockdir_take(sc.dock);
+        bool roomy = cfg.s("dock.mode", L"smart") == L"always";
+        if (!roomy && sc.dock->roomy) unreserve(sc.dock->h);
+        if (!roomy) sc.dock->settled = true;
+        sc.dock->strip = r, sc.dock->roomy = roomy, sc.dock->sig.clear();
+        if (roomy) sc.dock->keep_room();
+        sc.dock->build();
+        if (fresh && !sc.full) sc.dock->show();
     }
     shell_full_screen();
 }

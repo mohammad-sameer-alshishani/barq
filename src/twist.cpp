@@ -102,6 +102,14 @@ static bool twist(const wstring& s, const vector<Keys>& have, wstring& o, HKL& n
     return o != s;
 }
 
+bool twist_guess(const wstring& s, wstring& o) {
+    static vector<Keys> have;
+    static ULONGLONG at = 0;
+    if (!at || GetTickCount64() - at > 20000) at = GetTickCount64(), have = keyboards(); // one may have been added
+    HKL l = nullptr;
+    return s.size() < 60 && twist(s, have, o, l) && !trim(o).empty();
+}
+
 // ================================================================ taking it out and putting it back
 namespace { enum { FREE, FINGERS, PICKED, LINE }; }
 static int stage = FREE, waited = 0;

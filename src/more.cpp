@@ -62,7 +62,7 @@ void more_changed(const string& k) {
     ways_changed(k);
     if (is("ping.") || is("bar.") || is("overlay.")) ping_tick();
 }
-void more_windows() { lock_windows(), craft_windows(), ten_windows(), eleven_windows(); }
+void more_windows() { lock_windows(), craft_windows(), ten_windows(), eleven_windows(), twelve_windows(); }
 void more_screens() { SetTimer(host, 230, 900, [](HWND h, UINT, UINT_PTR i, DWORD) { KillTimer(h, i), across_screens(), side_sync(); }); }
 void more_key(int n) { if (n == 220) plain_key(); if (n >= 440) return eleven_key(n); if (n >= 420) return ten_key(n); if (n >= 400) return craft_key(n); if (n >= 340) return five_key(n); if (n >= 240) ways_key(n); }
 void more_end() { ways_end(), across_end(), spaces_end(), newcomers_end(), lock_end(), ping_end(), help_end(), plain_end(), also_end(), near_end(), joy_end(), five_end(), trio_end(), desk_end(), craft_end(), ten_end(), eleven_end(); }
@@ -91,6 +91,7 @@ bool more_test(WPARAM w, LPARAM l) { // 220 and up
     if (w >= 400 && w < 420) return craft_test((int)w, (int)l);
     if (w >= 420 && w < 440) return ten_test((int)w, (int)l);
     if (w >= 440 && w < 460) return eleven_test((int)w, (int)l);
+    if (w >= 460 && w < 480) return twelve_test((int)w, (int)l);
     if (w == 250) return test_keys((int)l), true;
     if (w == 251) return test_waves((int)l), true;
     if (w == 252) return test_tones((int)l), true;

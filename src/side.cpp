@@ -11,6 +11,7 @@ const Part parts[] = {
     {"side.sky", L"Weather", L"الجو", 420, 200, 1.4f}, {"side.todo", L"To do", L"المهام", 380, 220, 1.7f},
 };
 struct Spot { int part; RECT r; };
+struct Want { int part, col; float share; }; // in which column it stands, and how much of it it wants
 struct Sheet : Surface { // behind all of it
     Sheet() { stays = lays_itself = true; }
     void closed() override { dead = true; }
@@ -23,9 +24,14 @@ struct Sheet : Surface { // behind all of it
 struct Tile : Surface {
     int part = 0;
     bool set = false; // it has its place above the sheet
+    bool carried = false;
+    POINT grab{};
     Edit note;
     Tile() { stays = true; }
-    void closed() override { dead = true; }
+    ~Tile() { waves_gone(this); }
+    void closed() override { dead = true, waves_gone(this); }
+    void painted() override { waves_over(*this, false); }
+    void arrange_();
     LRESULT message(UINT m, WPARAM, LPARAM l, bool& done) override {
         if (m == WM_WINDOWPOSCHANGING) { if (set) ((WINDOWPOS*)l)->flags |= SWP_NOZORDER; done = true; } // the keyboard does not lift it over other windows
         if (m == WM_KILLFOCUS && focus) focus = nullptr, touch();
@@ -36,37 +42,150 @@ struct Tile : Surface {
 struct Board { HMONITOR m = nullptr; RECT r{}; Sheet* back = nullptr; vector<Tile*> v; ULONGLONG free_since = 0; bool away = false; };
 }
 static vector<Board> boards;
+static bool arranges = false; // the parts are being moved about
+static void relay(Board& b);
 
-static vector<Spot> lay(const RECT& r, float s, const vector<int>& want, bool rtl) { // the parts on a screen, wide or upright
+static vector<Want> order_of(const wstring& s, bool* own = nullptr) { // "clock:0:2.10,pray:0:1.35": what is not in it comes after the others
+    vector<Want> v;
+    for (auto& e : split(s, L',')) {
+        auto f = split(e, L':');
+        if (f.size() != 3) continue;
+        for (int i = 0; i < PARTS; ++i) if ("side." + utf8(f[0]) == parts[i].key && std::none_of(v.begin(), v.end(), [&](auto& w) { return w.part == i; })) {
+            float x = (float)_wtof(f[2].c_str());
+            v.push_back({i, f[1] == L"1", x >= .3f && x <= 9 ? x : parts[i].share});
+        }
+    }
+    if (own) *own = !v.empty();
+    for (int i = 0; i < PARTS; ++i) if (std::none_of(v.begin(), v.end(), [&](auto& w) { return w.part == i; })) v.push_back({i, i > SONG, parts[i].share});
+    return v;
+}
+static wstring order_text(const vector<Want>& v) {
+    wstring o;
+    for (auto& w : v) o += (o.empty() ? L"" : L",") + wide(parts[w.part].key + 5) + fmt(L":%d:%.2f", w.col, w.share);
+    return o;
+}
+static vector<Spot> lay(const RECT& r, float s, const vector<Want>& want, bool rtl, float part_ = .56f, bool own = false) { // the parts on a screen, wide or upright
     vector<Spot> o;
     float w = (r.right - r.left) / s, h = (r.bottom - r.top) / s, top = std::min(64.f, h * .08f), foot = std::min(104.f, h * .11f), side_ = std::max(18.f, w * .035f), gap = 18;
-    vector<vector<int>> cols(1);
+    vector<vector<Want>> cols(1);
     if (w > h * 1.1f && want.size() > 1) {
         cols.resize(2);
-        for (int p : want) cols[p > SONG].push_back(p);
-        if (cols[0].empty() || cols[1].empty()) { // one side only: half of them move over
+        for (auto& p : want) cols[p.col != 0].push_back(p);
+        if (cols[0].empty() || cols[1].empty()) { // one side only: half of them move over, unless somebody wanted it so
             auto& a = cols[0].empty() ? cols[1] : cols[0];
             auto& b = cols[0].empty() ? cols[0] : cols[1];
-            while (a.size() > b.size() + 1) b.insert(b.begin(), a.back()), a.pop_back();
-            if (b.empty()) cols = {a};
+            while (!own && a.size() > b.size() + 1) b.insert(b.begin(), a.back()), a.pop_back();
+            if (b.empty()) { auto only = a; cols = {only}; }
         }
-    } else cols[0] = want;
+    } else for (int c : {0, 1}) for (auto& p : want) if ((p.col != 0) == (c != 0)) cols[0].push_back(p);
     float all = w - 2 * side_, x = side_;
     for (size_t c = 0; c < cols.size(); ++c) {
-        float cw = cols.size() == 1 ? all : c ? all - (all - gap) * .56f - gap : (all - gap) * .56f, sum = 0, y = top;
-        for (int p : cols[c]) sum += parts[p].share;
+        float cw = cols.size() == 1 ? all : c ? all - (all - gap) * part_ - gap : (all - gap) * part_, sum = 0, y = top;
+        for (auto& p : cols[c]) sum += p.share;
         float room = h - top - foot - gap * (cols[c].size() - 1.f);
-        for (int p : cols[c]) {
-            float ph = room * parts[p].share / sum, px = rtl ? w - x - cw : x;
-            o.push_back({p, {r.left + (LONG)(px * s), r.top + (LONG)(y * s), r.left + (LONG)((px + cw) * s), r.top + (LONG)((y + ph) * s)}});
+        for (auto& p : cols[c]) {
+            float ph = room * p.share / sum, px = rtl ? w - x - cw : x;
+            o.push_back({p.part, {r.left + (LONG)(px * s), r.top + (LONG)(y * s), r.left + (LONG)((px + cw) * s), r.top + (LONG)((y + ph) * s)}});
             y += ph + gap;
         }
         x += cw + gap;
     }
     return o;
 }
+static float split_() { return std::clamp(cfg.f("side.split", .56f), .3f, .7f); }
+static void relay_all() { for (auto& b : boards) if (b.back) relay(b); }
+static void order_keep(const vector<Want>& v) { cfg.keep("side.order", order_text(v)), relay_all(), settings_touch(); }
+
+// ---------------------------------------------------------------- moving the parts about
+namespace {
+struct Strip : Surface { // what can be done meanwhile, above the dock of that screen
+    Strip() { rtl = ar; }
+    void closed() override { dead = true; }
+    void paint() override;
+};
+}
+static vector<Strip*> strips;
+static void strips_sync() {
+    for (auto* x : strips) x->hide(), x->dead = true;
+    strips.clear();
+    if (!arranges) return;
+    for (auto& b : boards) if (b.back) {
+        auto* x = new Strip;
+        x->mon = b.m, x->s = dpi_of(b.m);
+        int hidden = 0;
+        for (auto& p : parts) hidden += !cfg.b(p.key, true);
+        int w = std::min((int)((470 + hidden * 126) * x->s), (int)(b.r.right - b.r.left) - 20), h = (int)((hidden * 126 * x->s > w - 470 * x->s + 2 ? 124 : 76) * x->s);
+        x->create(true), x->place((b.r.left + b.r.right - w) / 2, b.r.bottom - h - (int)(92 * x->s), w, h), x->show(true), strips.push_back(x);
+    }
+}
+void Strip::paint() {
+    Rc r{6, 6, W() - 12, H() - 12};
+    shadow(r, 20 * th.radius, 12, .12f), glass(r, 20 * th.radius, .5f);
+    float y = r.y + 14, x = r.x + 14;
+    button(id("stdone"), {x, y, 96, 36}, 0xE73E, T(L"Done", L"خلص"), [] { side_arrange(false); }, true), x += 106;
+    button(id("stback"), {x, y, 116, 36}, 0, T(L"As it was", L"زي ما كانت"), [] { cfg.keep("side.order", L""), cfg.keep("side.split", L"0.56"); for (auto& p : parts) cfg.keep(p.key, L"1"); relay_all(), strips_sync(), settings_touch(); }), x += 126;
+    auto wider = [](float d) { cfg.keep("side.split", fmt(L"%.2f", std::clamp(split_() + d, .3f, .7f))), relay_all(), settings_touch(); };
+    text(T(L"Columns", L"الأعمدة"), {x, y, 74, 36}, 13.5f, th.dim, CENTER), x += 78;
+    iconbtn(id("stl"), {x, y + 1, 34, 34}, rtl ? 0xE76C : 0xE76B, [wider] { wider(-.04f); }, T(L"The first column narrower", L"العمود الأول أضيق")), x += 40;
+    iconbtn(id("str"), {x, y + 1, 34, 34}, rtl ? 0xE76B : 0xE76C, [wider] { wider(.04f); }, T(L"The first column wider", L"العمود الأول أعرض")), x += 44;
+    if (H() > 100) x = r.x + 14, y += 48;
+    for (auto& p : parts) if (!cfg.b(p.key, true)) button(id(p.key), {x, y, 118, 36}, 0xE710, T(p.en, p.arb), [k = p.key] { cfg.keep(k, L"1"), relay_all(), strips_sync(), settings_touch(); }), x += 126;
+}
+void Tile::arrange_() { // over its picture: it can be carried to another place
+    Rc r{4, 4, W() - 8, H() - 8};
+    fill(r, 26 * th.radius, rgb(0, .22f)), stroke(r.in(1), 26 * th.radius, fade(th.accent, carried ? 1.f : .45f + .4f * hov(id("carry"))), 2);
+    hit(id("carry"), {0, 0, W(), H()}, [this](const Ev& e) {
+        POINT q = mouse_of(*this);
+        if (e.kind == DOWN) grab = {q.x - px, q.y - py}, carried = false;
+        if (e.kind == DRAG) {
+            int x = q.x - grab.x, y = q.y - grab.y;
+            if (!carried && std::abs(x - px) + std::abs(y - py) < 8) return;
+            if (!carried) carried = true, set = false, SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), set = true;
+            place(x, y, pw, ph);
+        }
+        if (e.kind != UP || !carried) return;
+        carried = false;
+        Board* b = nullptr;
+        for (auto& x : boards) if (x.m == mon) b = &x;
+        if (!b) return;
+        POINT c{px + pw / 2, py + ph / 2};
+        bool two = b->r.right - b->r.left > (b->r.bottom - b->r.top) * 1.1f;
+        float f = (c.x - b->r.left) / (float)(b->r.right - b->r.left);
+        if (rtl) f = 1 - f;
+        bool second = false; // is anybody else there?
+        for (auto* t : b->v) if (t != this) for (auto& w : order_of(cfg.s("side.order"))) if (w.part == t->part && w.col) second = true;
+        int col = two && f > (second ? split_() : .6f);
+        auto v = order_of(cfg.s("side.order"));
+        auto me = std::find_if(v.begin(), v.end(), [&](auto& w) { return w.part == part; });
+        Want it = *me;
+        v.erase(me);
+        size_t at = 0;
+        bool found = false;
+        auto middle = [&](int p) { for (auto* t : b->v) if (t->part == p) return t->py + t->ph / 2; return -1; };
+        if (!two) std::stable_sort(v.begin(), v.end(), [](auto& x, auto& y) { return x.col < y.col; }), col = it.col;
+        for (size_t i = 0; i < v.size(); ++i) { // behind the last one above it
+            int y = middle(v[i].part);
+            if (y < 0 || (two && v[i].col != col)) continue;
+            if (y < c.y) at = i + 1, found = true, col = v[i].col;
+            else if (!found) at = i, found = true, col = v[i].col;
+        }
+        it.col = col, v.insert(v.begin() + (found ? at : v.size()), it);
+        order_keep(v);
+    }, CLICK | RCLICK | DOWN | DRAG | UP | WHEEL | MCLICK);
+    auto size_ = [this](float k) { auto v = order_of(cfg.s("side.order")); for (auto& w : v) if (w.part == part) w.share = std::clamp(w.share * k, .4f, 8.f); order_keep(v); };
+    float y = r.y + 10, x = r.r() - 46, z = 1 / std::max(.5f, s / dpi_of(mon)), d = 36 * z; // as large as on any other part
+    x = r.r() - 10 - d;
+    auto knob = [&](uint64_t k, wchar_t g, std::function<void()> fn, const wstring& tip_) {
+        Rc c{x, y, d, d};
+        fill(c, d / 2, mix(rgb(0x1a1a22, .88f), th.accent, hov(k))), glyph(g, c, 14 * z, rgb(0xffffff)), hit(k, c, [fn](const Ev&) { fn(); }, CLICK, tip_), x -= d + 8 * z;
+    };
+    knob(id("tx"), 0xE711, [this] { cfg.keep(parts[part].key, L"0"); ui([] { relay_all(), strips_sync(), settings_touch(); }); }, T(L"Take it away", L"شيله"));
+    knob(id("tp"), 0xE710, [size_] { size_(1.25f); }, T(L"Larger", L"أكبر"));
+    knob(id("tm"), 0xE738, [size_] { size_(.8f); }, T(L"Smaller", L"أصغر"));
+}
 static void menu(HMONITOR m, POINT p) {
-    int c = popup(host, p, {{1, T(L"Hide it for now", L"اخفيها هسا")}, {2, T(L"Settings of the board", L"إعدادات اللوحة")}});
+    int c = popup(host, p, {{3, T(L"Arrange by dragging", L"تعديل بالسحب")}, {1, T(L"Hide it for now", L"اخفيها هسا")}, {2, T(L"Settings of the board", L"إعدادات اللوحة")}});
+    if (c == 3) side_arrange(true);
     if (c == 1) { for (auto& b : boards) if (b.m == m) b.away = true; side_windows(); }
     if (c == 2) settings_open(L"cards");
 }
@@ -79,6 +198,7 @@ void Sheet::paint() {
 }
 void Tile::paint() {
     Rc r{4, 4, W() - 8, H() - 8};
+    struct After { Tile* t; ~After() { if (arranges) t->arrange_(); } } after{this};
     if (part != CLOCK) glass(r, 26 * th.radius);
     hit(id("tile"), {0, 0, W(), H()}, [this](const Ev& e) { if (e.kind == RCLICK) menu(mon, e.screen); }, RCLICK);
     if (part == CLOCK) { // on the sheet itself, without a frame
@@ -115,6 +235,8 @@ void Tile::paint() {
         float tx = p.r() + 18, w = r.r() - tx - 18;
         text(media.any ? media.title : T(L"Nothing is playing", L"ما في إشي شغّال"), {tx, media.any ? r.cy() - 47 : r.cy() - 15, w, 28}, 18, th.text, LEFT, 650), text(media.artist, {tx, r.cy() - 20, w, 22}, 14, th.dim);
         if (media.any) {
+            hit(id("sgo"), p, [](const Ev&) { song_go(); }, CLICK, T(L"To the program that plays it", L"روح عالبرنامج اللي مشغّلها")), hit(id("sgo2"), {tx, r.cy() - 47, w, 50}, [](const Ev&) { song_go(); });
+            if (int n = std::min(30, (int)((w - 150) / 5.6f)); n >= 5 && waves_board()) waves_paint(*this, r.r() - 18 - n * 5.6f + 2.6f, r.cy() + 27, 38, th.accent, n);
             const wchar_t ic[] = {0xE892, (wchar_t)(media.playing ? 0xE769 : 0xE768), 0xE893};
             for (int i = 0; i < 3; ++i) {
                 Rc b{tx + i * 46.f, r.cy() + 9, 38, 36};
@@ -166,30 +288,56 @@ static void cards_there(HMONITOR m, bool on) { // the cards of that screen give 
 }
 static void down(Board& b, bool animated) {
     if (!b.back) return;
+    if (arranges) ui([] { side_arrange(false); });
     b.back->hide(animated);
     for (auto* t : b.v) t->hide(animated);
     b.back = nullptr, b.v.clear();
     cards_there(b.m, true);
 }
+static void relay(Board& b) { // every part to its place; those that are new come, those not wanted go
+    bool own = false;
+    vector<Want> want = order_of(cfg.s("side.order"), &own);
+    std::erase_if(want, [](auto& w) { return !cfg.b(parts[w.part].key, true); });
+    std::erase_if(b.v, [&](Tile* t) { bool no = std::none_of(want.begin(), want.end(), [&](auto& w) { return w.part == t->part; }); if (no) t->hide(false), t->dead = true; return no; });
+    bool added = false;
+    for (auto& p : lay(b.r, dpi_of(b.m), want, ar, split_(), own)) {
+        int w = p.r.right - p.r.left, h = p.r.bottom - p.r.top;
+        auto i = std::find_if(b.v.begin(), b.v.end(), [&](Tile* t) { return t->part == p.part; });
+        bool fresh = i == b.v.end();
+        Tile* t = fresh ? new Tile : *i;
+        t->s = std::clamp(std::min(w / parts[p.part].w, h / parts[p.part].h), .4f, 4.f); // drawn as large as there is room
+        t->rtl = ar;
+        if (fresh) t->part = p.part, t->mon = b.m, t->focusable = t->quiet = p.part == TODO, t->create(false), b.v.push_back(t); // one can write into that one
+        t->place(p.r.left, p.r.top, w, h), t->touch();
+        if (fresh || arranges) t->set = false, SetWindowPos(t->h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), t->set = added = true;
+        if (fresh && b.back) t->show(true);
+    }
+    if (added && b.back) SetWindowPos(b.back->h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // last, so it is the lowest
+}
 static void up(Board& b) {
     if (b.back) return;
-    vector<int> want;
-    for (int i = 0; i < PARTS; ++i) if (cfg.b(parts[i].key, true)) want.push_back(i);
-    float s = dpi_of(b.m);
     cards_there(b.m, false);
-    for (auto& p : lay(b.r, s, want, ar)) {
-        auto* t = new Tile;
-        int w = p.r.right - p.r.left, h = p.r.bottom - p.r.top;
-        t->part = p.part, t->mon = b.m, t->rtl = ar, t->s = std::clamp(std::min(w / parts[p.part].w, h / parts[p.part].h), .4f, 4.f); // drawn as large as there is room
-        t->create(false), t->place(p.r.left, p.r.top, w, h);
-        SetWindowPos(t->h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), t->set = true;
-        b.v.push_back(t);
-    }
-    b.back = new Sheet, b.back->mon = b.m, b.back->s = s, b.back->rtl = ar;
-    b.back->create(false), b.back->place(b.r.left, b.r.top, b.r.right - b.r.left, b.r.bottom - b.r.top);
+    relay(b);
+    b.back = new Sheet, b.back->mon = b.m, b.back->s = dpi_of(b.m), b.back->rtl = ar;
+    b.back->create(false, L"Barq board"), b.back->place(b.r.left, b.r.top, b.r.right - b.r.left, b.r.bottom - b.r.top);
     SetWindowPos(b.back->h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // last, so it is the lowest
     b.back->show(true);
     for (auto* t : b.v) t->show(true);
+}
+void side_arrange(bool on) {
+    if (on == arranges) return;
+    bool any = false;
+    for (auto& b : boards) { if (on && !busy(b.m)) b.away = false, up(b); any |= b.back != nullptr; }
+    if (on && !any) return note_say({L"", 0xE7C4, T(L"The board is not to be seen", L"اللوحة مش ظاهرة هسا"), T(L"Move the windows away from that screen first", L"شيل النوافذ عن هديك الشاشة أول"), {0, 0, 0, 0}, true}, 4000);
+    arranges = on;
+    for (auto& b : boards) for (auto* t : b.v) t->focus = nullptr, t->touch();
+    if (!on) relay_all();
+    strips_sync();
+}
+bool sides_wave(bool draw) {
+    bool any = false;
+    for (auto& b : boards) if (b.back) for (auto* t : b.v) if (t->part == SONG && t->shown && !t->closing && !arranges) { any = true; if (draw) waves_over(*t, true); }
+    return any;
 }
 void side_windows() {
     ULONGLONG n = GetTickCount64();
@@ -201,19 +349,22 @@ void side_windows() {
         else if (n - b.free_since >= 900) up(b);
     }
 }
-void side_sync() {
-    for (auto& b : boards) down(b, false);
-    boards.clear();
-    if (demo || !cfg.b("side.on", false)) return;
-    auto ms = screens_all();
+void side_sync() { // what is there and right stays there
+    vector<Board> next;
+    auto ms = demo || !cfg.b("side.on", false) ? vector<HMONITOR>{} : screens_all();
     auto v = cfg.list("side.screens");
     for (size_t i = 0; i < ms.size(); ++i) {
         bool it = v.empty() ? i == (ms.size() > 1 ? 1 : 0) : std::find(v.begin(), v.end(), mon_name(ms[i])) != v.end(); // nothing chosen: the first beside the main one
         if (!it) continue;
         MONITORINFO mi{sizeof mi};
         GetMonitorInfoW(ms[i], &mi);
-        boards.push_back({ms[i], mi.rcMonitor}), boards.back().free_since = 1;
+        auto old = std::find_if(boards.begin(), boards.end(), [&](auto& b) { return b.m == ms[i] && EqualRect(&b.r, &mi.rcMonitor); });
+        if (old != boards.end() && (!old->back || (old->back->rtl == ar && old->back->s == dpi_of(ms[i])))) { next.push_back(*old), boards.erase(old); continue; }
+        next.push_back({ms[i], mi.rcMonitor}), next.back().free_since = 1;
     }
+    for (auto& b : boards) down(b, false);
+    boards = std::move(next);
+    for (auto& b : boards) if (b.back) relay(b), b.back->touch();
     side_windows();
 }
 void side_tick(bool locked) {
@@ -221,7 +372,7 @@ void side_tick(bool locked) {
     static wstring minute, song, list;
     static int sky = 0;
     side_windows();
-    wstring m = time_text(), so = media.title + L"|" + media.artist + (media.playing ? L"1" : L"0") + std::to_wstring(media.pic), l;
+    wstring m = time_text(), so = media.title + L"|" + media.artist + (media.playing ? L"1" : L"0") + std::to_wstring(media.pic) + (waves_board() ? L"~" : L""), l;
     for (auto& t : todos) l += t.t + (t.done ? L"\1" : L"\2");
     int k = weather.ok ? weather.code * 1000 + (int)std::lround(weather.t) + 1 : 0;
     bool pr = pray_ready() && pray_now().stage; // then it counts
@@ -230,32 +381,40 @@ void side_tick(bool locked) {
     minute = m, song = so, list = l, sky = k;
 }
 void side_flip() { cfg.set("side.on", !cfg.b("side.on", false)); }
-void side_end() { for (auto& b : boards) down(b, false); boards.clear(); }
+void side_end() { for (auto* x : strips) x->hide(), x->dead = true; strips.clear(), arranges = false; for (auto& b : boards) down(b, false); boards.clear(); }
 void side_rows(Surface& u, Rows& s) {
     s.head(T(L"A screen as a board", L"شاشة كلوحة"));
     s.sw(T(L"Board on a screen that is empty", L"لوحة على الشاشة الفاضية"), T(L"A large clock and more. It goes as soon as a window opens there, and comes back afterwards.", L"ساعة كبيرة وأشياء ثانية. بتروح أول ما تفتح نافذة هناك، وبترجع بعدها."), "side.on", false);
     if (!cfg.b("side.on", false)) return;
-    screens_row(u, s, T(L"Which screens", L"أي شاشات"), T(L"1 is the main one. None chosen: the first of the others", L"1 هي الرئيسية. إذا ما اخترت: أول وحدة من الباقي"), "side.screens", false);
+    screens_row(u, s, T(L"Which screens", L"أي شاشات"), T(L"As they stand on your desk. None chosen: the first beside the main one", L"زي ما هم على مكتبك. إذا ما اخترت: أول وحدة جنب الرئيسية"), "side.screens", false);
+    Rc r = s.row(T(L"Arrange it", L"رتّبها"), T(L"On the board itself: carry the parts, make them larger or smaller", L"على اللوحة نفسها: اسحب الأجزاء، كبّرها أو صغّرها"), 58, 150, 0xE7C2);
+    u.button(id("sidearr"), {r.r() - 126, r.cy() - 18, 114, 36}, 0, arranges ? T(L"Done", L"خلص") : T(L"Arrange", L"رتّب"), [] { side_arrange(!arranges); }, true);
     for (auto& p : parts) s.sw(T(p.en, p.arb), L"", p.key, true);
+    if (cfg.b("side.song", true)) s.sw(T(L"Waves beside the song", L"موجات جنب الأغنية"), T(L"They move with the sound", L"بتتحرك مع الصوت"), "side.waves", true);
+    s.num(T(L"Width of the first column", L"عرض العمود الأول"), T(L"On a wide screen", L"على الشاشة العريضة"), "side.split", .3f, .7f, .56f, L"%.0f%%", .01f, 100);
     s.pick(T(L"Behind it", L"وراها"), L"", "side.back", L"glass", {{L"glass", T(L"Blurred", L"مبلور")}, {L"black", T(L"Black", L"أسود")}, {L"none", T(L"Wallpaper", L"الخلفية")}});
 }
 bool selftest_side() {
     bool ok = true;
     RECT rs[] = {{0, 0, 1920, 1080}, {-1440, 119, 0, 1019}, {0, 0, 1080, 1920}, {1920, 0, 5760, 2160}, {0, 0, 1366, 768}, {-3440, 0, 0, 1440}, {0, 0, 800, 600}};
     for (auto& r : rs) for (float s : {1.f, 1.25f, 1.5f, 2.f}) for (int bits = 1; bits < 1 << PARTS; ++bits) for (bool rtl : {false, true}) {
-        vector<int> want;
-        for (int i = 0; i < PARTS; ++i) if (bits >> i & 1) want.push_back(i);
-        auto v = lay(r, s, want, rtl);
+        for (int own = 0; own < 2; ++own) {
+        vector<Want> want = order_of(own ? L"todo:0:3.00,song:0:0.40,clock:1:8,x:1:2,pray:1:99,todo:1:1" : L"");
+        ok &= (int)want.size() == PARTS && order_text(order_of(order_text(want))) == order_text(want);
+        std::erase_if(want, [&](auto& w) { return !(bits >> w.part & 1); });
+        auto v = lay(r, s, want, rtl, own ? .3f : .56f, own != 0);
         ok &= v.size() == want.size();
         for (size_t i = 0; i < v.size(); ++i) {
             auto& a = v[i].r;
             ok &= a.left >= r.left && a.right <= r.right && a.top >= r.top && a.bottom <= r.bottom && a.right - a.left > 60 && a.bottom - a.top > 30;
             for (size_t j = 0; j < i; ++j) { RECT x; ok &= !IntersectRect(&x, &a, &v[j].r) && v[i].part != v[j].part; }
         }
+        }
     }
     return ok;
 }
 #ifdef BARQ_PROF
+void test_side_edit(int n) { side_arrange(n != 0); }
 void test_side(int n) { // 0: there at once, 1: as if somebody needed the screen
     for (auto& b : boards) if (n == 0) down(b, false), up(b); else down(b, true), b.free_since = 0;
 }

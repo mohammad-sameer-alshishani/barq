@@ -278,6 +278,8 @@ void speak_rows(Surface& u, Rows& s) {
     });
     s.sw(T(L"A microphone in the island", L"مايك بالجزيرة"), T(L"One click, then speak", L"كبسة وحدة واحكي"), "speak.isl", true);
     s.row(T(L"What it knows", L"شو بيعرف"), L"\u200Evolume thirty \u00B7 mute \u00B7 brightness sixty \u00B7 timer ten minutes \u00B7 next song \u00B7 dark mode \u00B7 open chrome\u200E", 58, 20, 0xE8BD);
+    s.row(T(L"To the window in front", L"للنافذة اللي قدامك"), L"\u200Eclose window \u00B7 minimize \u00B7 maximize \u00B7 move to the other screen \u00B7 show desktop\u200E", 58, 20, 0xE737);
+    s.row(T(L"Ask, and more", L"اسأل، وكمان"), L"\u200Enext prayer \u00B7 how is the weather \u00B7 what time is it \u00B7 new task \u00B7 open settings \u00B7 let it snow \u00B7 show the board \u00B7 go to the song\u200E", 58, 20, 0xE897);
     u.text(T(L"Shutting down, restarting, signing out and sleep are never done by voice alone: Barq asks first. The island is red as long as it listens, and nothing you say is saved or sent.", L"الإطفاء وإعادة التشغيل وتسجيل الخروج والسكون ما بيصيروا بالصوت لحاله: برق بيسألك أول. والجزيرة بتضل حمرا طول ما هو بسمع، واللي بتحكيه ما بينحفظ ولا بينبعت."), {s.x + 4, s.y, s.w - 8, 40}, 12.5f, th.dim, LEFT, 400, TF_WRAP | TF_TOP), s.y += 46;
 }
 

@@ -1,3 +1,26 @@
+## 0.12.0
+
+**New**
+- The board on an empty screen can be arranged: carry its parts to another place, make them larger or smaller, take them away, set the width of the columns. Right click on the board, or Settings, Desktop cards.
+- Waves that move with the sound beside the song on the board.
+- A click on the picture or the name of a song goes to the program that plays it: in the island, on the board, on the card and in the home panel. With a browser it finds the window, not always the tab.
+- Barq's own windows, the settings for one, have a place in the dock, and a dot under the bolt.
+- Typed in the wrong language in Start? `ؤاقخةث` finds Chrome, without a shortcut.
+- A right click on the bolt in the dock opens a menu right there, on any screen.
+- Snow and rain only on the board, if you like. And the snow on the dock lies in soft heaps.
+- More to say or to type: close, minimise or maximise the window in front, move it to the other screen, hide all windows, open the settings, write a task, the next prayer, the weather, the time, snow, the board, go to the song.
+
+**Fixed**
+- To-dos on the board: one could click into the line but nothing could be typed.
+- A third click in the dock did not bring a window back that the second one had put away.
+- A maximised window came back from the dock in a smaller size.
+- The bar above went away and came back when something about the dock was changed.
+- The small live window of Chrome or Edge stood still as soon as the browser was covered. It goes on now, where the bar of Barq is on that screen; a minimised browser still stands still.
+- Which screen is which: the settings show them as they stand on the desk, no longer as 1, 2, 3.
+- The card with photos can be emptied again.
+
+**ترتيب اللوحة بالسحب** وتكبير أجزائها وتصغيرها، وموجات مع الصوت جنب الأغنية، وكبسة على الأغنية بتوديك عالبرنامج اللي مشغّلها. إعدادات برق صارت تبيّن بالدوك، وقائمة ابدأ بتفهم عليك لو كتبت باللغة الغلط، والثلج على الدوك صار كومات ناعمة. وأوامر صوت جديدة للنوافذ والصلاة والطقس والمهام. وتصلّحت الكتابة بمهام اللوحة، والكبسة الثالثة بالدوك، ورجعة النافذة المكبّرة، وفيديو كروم اللي كان يوقف بالنافذة المصغّرة.
+
 ## 0.11.0
 
 **New**
