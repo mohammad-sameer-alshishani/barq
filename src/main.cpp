@@ -364,6 +364,13 @@ static int shots(const wstring& dir) {
     auto open = [&](const wchar_t* w, int x, bool low) { panel_open(w, low ? RECT{x - 10, 1010, x + 10, 1080} : RECT{x - 10, 0, x + 10, 40}, nullptr); for (auto* s : surfaces) if (s->panel) s->panel = false; };
     { auto v = base(L"11"); v.insert(v.begin(), {demo_card(L"clock", 60, 120, 1.25f), demo_card(L"weather", 60, 350, 1.25f), demo_card(L"system", 60, 605, 1.25f), demo_card(L"date", 1640, 120, 1.15f), demo_card(L"todo", 1515, 360, 1.15f)}); done(L"desktop.png", v); }
     { auto v = base(L"11"); v.insert(v.begin(), {demo_card(L"pray", 80, 130, 1.35f), demo_card(L"zikr", 80, 420, 1.35f), demo_card(L"soon", 730, 130, 1.35f), demo_card(L"note", 760, 420, 1.35f), demo_card(L"date", 1380, 130, 1.35f)}); done(L"cards.png", v); }
+    { // the islands alone, larger than they are
+        demo_isle = true;
+        uses_now = 2, isle_copied(L"https://www.example.com/a");
+        save_shot(dir + L"\\island.png", {demo_surface(L"10", 20, 30, 2), demo_surface(L"4", 1020, 30, 2), demo_surface(L"11", 20, 170, 2), demo_surface(L"12", 1020, 170, 2)}, 1960, 640);
+        while (!surfaces.empty()) delete surfaces.back();
+        demo_isle = false, uses_now = 0;
+    }
     { auto v = base(L"10"); v.push_back(demo_settings(L"pray", 460, 130)), done(L"pray.png", v); }
     { auto v = base(L"10"); cfg.v["pet.on"] = L"1", cfg.v["pet.list"] = L"cat,robot"; v.push_back(demo_settings(L"pets", 460, 130)), done(L"pets.png", v); }
     { auto v = base(L"10"); v.push_back(demo_settings(L"shots", 460, 130)), done(L"tools.png", v); }

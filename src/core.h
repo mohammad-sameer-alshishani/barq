@@ -712,7 +712,7 @@ extern const vector<Kind> bar_kinds, card_kinds;
 extern const wchar_t *bar_left, *bar_right; // the defaults
 void tray_keep();
 vector<HWND> glass_windows();
-Surface* demo_surface(const wchar_t* which, int x, int y); // for the sample pictures
+Surface* demo_surface(const wchar_t* which, int x, int y, float scale = 1); // for the sample pictures
 Surface* demo_card(const wchar_t* kind, int x, int y, float zoom);
 Surface* demo_calm();
 Surface* demo_settings(const wchar_t* page, int x, int y);

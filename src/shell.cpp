@@ -211,7 +211,7 @@ struct Bar : Surface {
         fill(own ? r : r.in(2, 3), r.h / 2 * th.radius, fade(th.fill2, o * .8f));
         float x = r.x + 10;
         Col c = mix(fade(th.text, .92f), th.text, o);
-        auto g = [&](wchar_t ch, float size) { glyph(ch, {x, r.y, 16, r.h}, size, i.id == L"start" ? th.accent : i.id == L"uses" || (i.id == L"ping" && ping_bad()) ? rgb(0xf5a524) : c); x += 20; };
+        auto g = [&](wchar_t ch, float size) { glyph(ch, {x, r.y, 16, r.h}, size, i.id == L"start" ? th.accent : i.id == L"uses" || (i.id == L"ping" && ping_bad()) ? rgb(th.light ? 0x9a5200 : 0xf5a524) : c); x += 20; };
         if (i.icon) {
             if (i.id == L"net") glyph(i.icon, {x, r.y, 14, r.h}, 11, th.accent), x += 20;
             else g(i.icon, i.id == L"start" ? 16.f : 14.f);
@@ -1310,7 +1310,7 @@ void menu_shell(POINT p, const wstring& item, int zone) {
 }
 
 // ================================================================ sample pictures
-Surface* demo_surface(const wchar_t* which, int x, int y) {
+Surface* demo_surface(const wchar_t* which, int x, int y, float scale) {
     wstring w = which;
     if (w == L"bar") { auto* b = new Bar; b->create(true), b->place(0, 0, 1920, 46); return b; }
     if (w == L"dock") {
@@ -1321,6 +1321,6 @@ Surface* demo_surface(const wchar_t* which, int x, int y) {
         return d;
     }
     auto* i = new Island;
-    i->create(true), i->force = _wtoi(which), i->place(x, y, 460, 170), i->before();
+    i->create(true), i->force = _wtoi(which), i->s = scale, i->place(x, y, (int)(460 * scale), (int)(170 * scale)), i->before();
     return i;
 }

@@ -102,7 +102,7 @@ struct UsesWin : WinFrame {
             else fill({a.x + 12, a.cy() - 14, 28, 28}, 8, th.fill2);
             text(name_of(u), {a.x + 52, a.y + 6, a.w - 300, 20}, 14, th.text, LEFT, 600);
             text(u.what == 1 ? T(L"Camera", L"الكاميرا") : T(L"Microphone", L"المايك"), {a.x + 52, a.y + 26, a.w - 300, 18}, 12, th.dim);
-            glyph(u.what == 1 ? 0xE722 : 0xE720, {a.r() - 40, a.y, 30, a.h}, 15, u.now ? rgb(0xf5a524) : th.dim);
+            glyph(u.what == 1 ? 0xE722 : 0xE720, {a.r() - 40, a.y, 30, a.h}, 15, u.now ? rgb(th.light ? 0x9a5200 : 0xf5a524) : th.dim);
             text(when(u), {a.r() - 246, a.y, 200, a.h}, 12.5f, u.now ? th.text : th.dim, RIGHT, u.now ? 700 : 500);
         }
         unclip(), trim_hits(from, list);
@@ -173,7 +173,7 @@ float uses_mark(Surface* s, float right, float cy, float a) {
     Rc r{right - w, cy - 11, w - 4, 22};
     s->fill(r, 11, rgb(0xf5a524, .22f * a));
     float x = r.x + 3;
-    for (int i : {1, 2}) if (uses_now & i) s->glyph(i == 1 ? 0xE722 : 0xE720, {x, r.y, 16, r.h}, 11.5f, rgb(0xffb83d, a)), x += 20;
+    for (int i : {1, 2}) if (uses_now & i) s->glyph(i == 1 ? 0xE722 : 0xE720, {x, r.y, 16, r.h}, 11.5f, rgb(th.light ? 0x9a5200 : 0xffb83d, a)), x += 20;
     s->hit(id("uses"), r, [](const Ev&) { uses_open(); }, CLICK, uses_words());
     return w;
 }

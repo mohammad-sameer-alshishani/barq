@@ -90,6 +90,12 @@ static void press(const App& a, HMONITOR m) {
         act_go(a), isle_shows = false;
     });
 }
+static wstring short_of(const App& a) { // there is not much room under a button
+    static const struct { const wchar_t *t, *en, *ar_; } s[] = {{L"mic", L"Mic", L"المايك"}, {L"sound", L"Sound", L"الصوت"}, {L"shot", L"Shot", L"لقطة"}, {L"timer", L"Timer", L"مؤقت"}, {L"hush", L"Quiet", L"هدوء"}, {L"pclock", L"Lock", L"قفل"}, {L"monitor", L"Monitor", L"المراقب"},
+        {L"mute", L"Mute", L"كتم"}, {L"play", L"Song", L"الأغنية"}, {L"focus", L"Focus", L"تركيز"}, {L"dim", L"Dim", L"تعتيم"}, {L"line", L"In a row", L"ورا بعض"}, {L"text", L"Text", L"نص"}, {L"color", L"Colour", L"لون"}, {L"gif", L"GIF", L"GIF"}, {L"draw", L"Draw", L"رسم"}, {L"tasks", L"Tasks", L"المهام"}, {L"sleep", L"Sleep", L"نوم"}};
+    if (a.target.rfind(L"barq:", 0) == 0) for (auto& x : s) if (a.target.compare(5, wstring::npos, x.t) == 0) return ar ? x.ar_ : x.en;
+    return act_name(a);
+}
 float isle_row_h() {
     if (!cfg.b("isle.row", true)) return 0;
     size_t cut;
@@ -123,7 +129,7 @@ void isle_row(Surface& u, Rc r, float a, HMONITOR m) {
         float al = std::clamp(a * 1.6f - i * .07f, 0.f, 1.f); // one after the other
         Rc c{x, r.y + 8 + (1 - al) * 8, z, z};
         one_button(u, k, c, v[i], al, true);
-        if (names) u.text(isle_way(act_name(v[i])), {c.x - gap / 2, c.b() + 2, z + gap, 15}, 9.5f, fade(th.dim, al), CENTER);
+        if (names) u.text(isle_way(short_of(v[i])), {c.x - gap / 2, c.b() + 2, z + gap, 15}, 10.5f, fade(th.dim, al), CENTER);
         u.hit(k, c.in(-std::min(4.f, gap / 2), -5), [b = v[i], m](const Ev& e) { if (e.kind == RCLICK) settings_open(L"isle"); else press(b, m); }, CLICK | RCLICK, sign_of(v[i]).tip);
         x += z + gap;
     }
@@ -304,7 +310,7 @@ float isle_level(Surface* s, float right, float cy, float a) { // beside the sig
     Rc r{right - w, cy - 11, w - 4, 22};
     uint64_t k = id("islvl");
     bool off = mic_muted(), no = !off && deaf();
-    Col c = no ? rgb(0xffb83d) : off ? th.dim : rgb(0x3ddc97);
+    Col c = no ? rgb(th.light ? 0x9a5200 : 0xffb83d) : off ? th.dim : rgb(th.light ? 0x0b7a4b : 0x3ddc97);
     s->fill(r, 11, fade(c, a * (.13f + .12f * s->hov(k))));
     if (no) s->text(T(L"?", L"؟"), {r.x, r.y, r.w, r.h - 1}, 14, fade(c, a), CENTER, 700);
     else waves_paint(*s, r.x + 6.5f, cy, 15, fade(c, a), 3, 1);

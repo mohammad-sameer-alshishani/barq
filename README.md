@@ -42,6 +42,8 @@ Everything can be added, removed, sorted and changed in the settings, in English
 
 ![Panels](docs/panels.png)
 
+![The island](docs/island.png)
+
 ![Cards](docs/cards.png)
 
 ![Reminders and adhkar](docs/day.png)
@@ -191,6 +193,8 @@ The idea came from [Windows All-in-One Utility](https://github.com/rafatahmed210
 ![اللوحات](docs/panels-ar.png)
 
 **كل إشي بتقدر تضيفه وتشيله وترتبه وتعدله** من الإعدادات، والتغيير بيبيّن فوراً. واكتب أي كلمة بنافذة الإعدادات (أو `Ctrl+F`) بيلاقيلك الإعداد وبياخذك عليه، بالعربي أو بالإنجليزي.
+
+![الجزيرة](docs/island-ar.png)
 
 ![الكروت](docs/cards-ar.png)
 

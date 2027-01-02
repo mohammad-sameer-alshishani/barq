@@ -117,12 +117,14 @@ bool early_enter(bool task) { // Windows starts us at the sign-in: the task, or 
     if (other) { if (!task) PostMessageW(other, WM_SIGNIN, 0, 0); return false; }
     if (second) return false;
     by_task = task, by_list = !task, since = GetTickCount64();
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST); // now everything wants the processor at once, and what we draw is what one waits for
     return true;
 }
 void early_line() { if (!line) line = GetTickCount64(); }
 bool early_line_waits() { return by_task && !line && GetTickCount64() - since < 240000; } // the other programs have not even been started
 void early_ready() { // the bar can be seen
     if (!by_task && !by_list) return;
+    SetTimer(host, 505, 15000, [](HWND h, UINT, UINT_PTR i, DWORD) { KillTimer(h, i), SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL); });
     FILETIME f;
     GetSystemTimeAsFileTime(&f);
     long long from = signed_in(), sec = from ? (((long long)f.dwHighDateTime << 32 | f.dwLowDateTime) - from + 5000000) / 10000000 : -1;
