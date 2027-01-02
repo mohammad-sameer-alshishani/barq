@@ -1,3 +1,17 @@
+## 0.15.0
+
+**New**
+- Barq comes first: it starts the moment you sign in, before the other programs, instead of waiting in line behind them. It needs no administrator. Settings, Startup.
+- Buttons in the island: point at it and a row of buttons is there. You choose which ones and in which order: microphone, the other sound device, screenshot, timer, quiet, lock, a program, a folder, a link.
+- More of them by what you are doing: in a call the microphone and the headphones come first, in a game the monitor and the timer.
+- The timer from the island: pause, one minute more, stop, and a new one in two clicks.
+- Does the microphone hear you? A small line moves with your voice during a call. Barq only asks Windows how loud it is and records nothing.
+- Buttons for what you copied: open the link or show it as a QR code for the phone, search for the word or translate it, write to the number, copy the result of the sum. After a screenshot, or a picture copied anywhere: draw on it, copy its text, keep it in front of everything.
+- Two islands at once: the song in one, the timer, the match or a download in a small one beside it.
+- Everything of it has its own switch: Settings, Island buttons.
+
+**برق أول إشي:** بيشتغل لحظة ما تدخل على الويندوز، قبل باقي البرامج. **والجزيرة صار فيها كبسات:** إنت بتختارها وبترتبها، وبالمكالمة وباللعبة بتطلع كبساتها لحالها. بتتحكم بالمؤقت منها، وبتشوف خط بيتحرك مع صوتك لتعرف إنك مسموع، ولما تنسخ رابط أو كلمة أو حسبة أو صورة بتطلع كبستها. وصار في جزيرتين مع بعض: الأغنية بوحدة والمؤقت أو المباراة بالثانية. وكل إشي إله مفتاحه: الإعدادات، كبسات الجزيرة.
+
 ## 0.14.0
 
 **New**

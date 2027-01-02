@@ -335,6 +335,23 @@ void float_pixels(vector<uint32_t> px, int w, int h, const RECT* at) {
     });
 }
 bool float_clip_there() { return IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_BITMAP); }
+vector<uint32_t> clip_pixels(int& w, int& h) { // Windows makes one out of whatever kind it is
+    vector<uint32_t> px;
+    w = h = 0;
+    if (!OpenClipboard(host)) return px;
+    if (auto hb = (HBITMAP)GetClipboardData(CF_BITMAP)) {
+        BITMAP m{};
+        if (GetObjectW(hb, sizeof m, &m) && m.bmWidth > 0 && m.bmHeight > 0 && (double)m.bmWidth * m.bmHeight < 1.5e8) {
+            w = m.bmWidth, h = m.bmHeight, px.resize((size_t)w * h);
+            BITMAPINFO bi{{sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB}};
+            HDC dc = GetDC(nullptr);
+            if (GetDIBits(dc, hb, 0, h, px.data(), &bi, DIB_RGB_COLORS) != h) px.clear();
+            ReleaseDC(nullptr, dc);
+        }
+    }
+    CloseClipboard();
+    return px;
+}
 void float_clip() {
     if (full_()) return;
     static UINT png = RegisterClipboardFormatW(L"PNG");

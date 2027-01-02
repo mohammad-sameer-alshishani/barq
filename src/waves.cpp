@@ -56,16 +56,25 @@ float waves_room() { return cfg.b("island.waves", false) && cfg.b("look.motion",
 // Painting the whole island for a few bars would be a waste many times a second. So its picture is kept without
 // them where they stand, and they alone are drawn over that.
 namespace { struct Spot { float x, cy, h; Col c; int n = BARS; bool now = false, there = false; RECT r{}; vector<unsigned> below; }; }
-static std::map<Surface*, Spot> spots;
-void waves_paint(Surface& u, float x, float cy, float h, Col c, int n) {
-    if (demo) for (int i = 0; i < BARS; ++i) waves.h[i] = std::initializer_list<float>{.45f, .8f, 1, .6f, .35f}.begin()[i];
-    auto& p = spots[&u];
+static std::map<std::pair<Surface*, int>, Spot> spots; // 0 the music, 1 the voice during a call
+static Waves speech;
+bool waves_voice(float level, float dt) {
+    static bool live = false;
+    if (dt <= 0) { speech = {}, live = false; return false; }
+    bool was = live;
+    live = waves_step(speech, level, dt);
+    return live || was;
+}
+void waves_paint(Surface& u, float x, float cy, float h, Col c, int n, int kind) {
+    if (demo) for (int i = 0; i < BARS; ++i) waves.h[i] = speech.h[i] = std::initializer_list<float>{.45f, .8f, 1, .6f, .35f}.begin()[i];
+    auto& p = spots[{&u, kind}];
     p.x = u.rtl ? u.W() - x - wide_of(n) : x, p.cy = cy, p.h = h, p.c = c, p.n = n, p.now = true;
 }
-void waves_over(Surface& u, bool again) {
-    auto e = spots.find(&u);
+static void over_one(Surface& u, bool again, int kind) {
+    auto e = spots.find({&u, kind});
     if (e == spots.end()) return;
     auto& p = e->second;
+    const Waves& waves = kind ? speech : ::waves;
     if (!again) p.there = p.now, p.now = false;
     if (!p.there || (again && (u.dirty || u.moving))) return; // it is painted anyway in a moment
     unsigned* px = u.raw();
@@ -94,6 +103,7 @@ void waves_over(Surface& u, bool again) {
     }
     if (again) u.push(&p.r);
 }
+void waves_over(Surface& u, bool again, int kind) { for (int k : {0, 1}) if (kind < 0 || kind == k) over_one(u, again, k); }
 static bool all_wave(bool draw) { // whoever shows them: the islands, the board
     bool any = waves_room() && islands_wave(draw);
     return (waves_board() && sides_wave(draw)) || any;
@@ -181,7 +191,7 @@ void song_tick() {
 void song_rows(Surface&, Rows& s) {
     s.sw(T(L"Colours from the song", L"ألوان من الأغنية"), T(L"While music plays, Barq takes the colour of its cover. Yours comes back afterwards.", L"وقت الأغنية برق بياخذ لون صورتها، وبعدها بيرجع لونك."), "look.song", false);
 }
-void waves_gone(Surface* u) { spots.erase(u); }
+void waves_gone(Surface* u) { spots.erase({u, 0}), spots.erase({u, 1}); }
 void waves_end() { KillTimer(host, T_WAVES), KillTimer(host, T_SONG); }
 
 bool selftest_waves() {

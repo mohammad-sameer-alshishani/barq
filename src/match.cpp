@@ -301,6 +301,10 @@ void match_paint(Surface& u, Rc r, bool) { // a part of the board
     if (v.empty()) u.text(failed ? T(L"The site does not answer. Barq asks again later.", L"الموقع ما بيرد. برق بيرجع يسأله بعد شوي.") : asking || due.empty() ? T(L"Looking...", L"بشوف...") : T(L"No matches in the next days", L"ما في مباريات بهاليومين"), {r.x + 20, r.y + 50, r.w - 40, r.h - 70}, 14, th.dim, CENTER, 500, TF_WRAP);
     u.hit(id("maopen"), {r.x + 10, r.y + 48, r.w - 20, r.h - 58}, [](const Ev&) { match_open(); });
 }
+wstring match_short() { // for the small one
+    if (cfg.b("match.isl", true) && match_wanted()) for (auto& m : all) if (m.state == 1 && mine(m)) return fmt(ar ? L"\u200E%d - %d" : L"%d - %d", m.h.score, m.a.score);
+    return L"";
+}
 wstring match_line() { // for the resting island
     if (!cfg.b("match.isl", true) || !match_wanted()) return L"";
     for (auto& m : all) if (m.state == 1 && mine(m)) {

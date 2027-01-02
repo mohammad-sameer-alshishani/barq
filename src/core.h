@@ -29,7 +29,7 @@ using std::string;
 using std::vector;
 using std::wstring;
 
-#define BARQ_VERSION L"0.14.0"
+#define BARQ_VERSION L"0.15.0"
 
 // ---------------------------------------------------------------- language
 extern bool ar; // the interface is Arabic
@@ -196,6 +196,7 @@ struct Surface {
 
     virtual ~Surface();
     virtual void paint() = 0;
+    virtual void before() {}                // it is about to be painted and may still get another size
     virtual void painted() {}               // the picture is there: raw() may be drawn into before it is shown
     unsigned* raw();                        // its pixels, pw in a row; nullptr: there are none yet
     virtual bool key(WPARAM) { return false; }
@@ -218,6 +219,7 @@ struct Surface {
     float H() const { return ph / s; }
     float to(uint64_t key, float target, float speed = 20, float damp = 1); // springs there
     void set_to(uint64_t key, float value) { springs[key] = {value, 0}; }
+    float springs_at(uint64_t key) { return springs[key].x; }
     float glide(uint64_t key, float x) { // a number that got one digit longer is not worth an animation, a new widget is
         if (auto i = springs.find(key); i != springs.end() && std::abs(i->second.x - x) < 14 && std::abs(i->second.v) < 1) set_to(key, x);
         return to(key, x, 24);
@@ -349,6 +351,7 @@ void set_output(const wstring& dev);
 void brightness_get(std::function<void(float)> done); // -1: no screen answers
 void brightness_set(float v);
 void media_init();
+void media_again();
 void media_cmd(int c);                     // -1 back, 0 play or pause, 1 next
 void media_seek(double sec);
 void radios_get();
@@ -426,6 +429,11 @@ void tray_stop();
 void tray_click(const TrayIcon& t, bool right);
 void taskbar_hide(bool hide);
 void taskbar_keep();                       // Explorer likes to bring it back
+bool explorer_there();                     // it has its taskbar
+bool explorer_waits();                     // Barq is earlier than Explorer
+void explorer_await(std::function<void(int)> then); // 1: its taskbar answers, 2: the desktop is there as well
+void shell_room();                         // asks once more for the room at the edge of the screens
+void icons_again();                        // those that could not be had
 void restore_everything(DWORD by = 0);                 // also run by the guard when we are gone
 int guard_main(DWORD pid);
 void icons_desktop(bool show);
@@ -671,6 +679,17 @@ vector<Startup> startup_list();
 bool startup_set(const Startup& s, bool on);
 bool self_start();
 void set_self_start(bool on);
+bool self_start_gone();                    // there is no entry at all
+bool self_start_ours();                    // and it starts this copy
+void self_start_renew();
+constexpr UINT WM_SIGNIN = 0x8000 + 79;    // Windows has got to its list of programs (early.cpp)
+void early_sync();                         // the task that starts Barq at the sign-in, as the switches say
+void early_drop();
+bool early_enter(bool task);
+void early_line();
+bool early_line_waits();
+void early_ready();
+long long signed_in();                     // boots.cpp: when this session began
 bool installed_copy();
 int install(bool quiet);
 int uninstall();
@@ -783,7 +802,7 @@ void daily_tick();
 
 // ---------------------------------------------------------------- reminders, Ramadan, adhkar, night light (remind.cpp, day.cpp, night.cpp)
 struct NoteAct { wstring t; std::function<void()> f; bool main = false; };
-void note_ask(const Note& n, int ms, vector<NoteAct> acts, std::function<void()> body); // the island tells it, with buttons
+void note_ask(const Note& n, int ms, vector<NoteAct> acts, std::function<void()> body, bool all = true); // the island tells it, with buttons
 void note_drop();                          // away with what it says
 bool note_busy();                          // it says something now
 bool remind_typed(const wstring& q, wstring& name, wstring& sub); // "remind me ...": what Start shows for it
@@ -926,8 +945,58 @@ wstring who_icon(const wstring& who);
 bool more_go(const wstring& what);         // "barq:games" and so on
 bool more_test(WPARAM w, LPARAM l);        // for tests
 
+void early_rows(Surface& u, Rows& s);       // early.cpp
 void themes_rows(Surface& u, Rows& s);
 void themes_drop();                        // the settings are closed
+
+// ---------------------------------------------------------------- what can be done from the island (isle.cpp)
+struct Near { bool on = false, paused = false, watch = false, focus = false; wstring name, t; float full = 0; int more = 0; };
+extern bool demo_isle;                     // a sample picture of just these
+Near timers_first();                       // the timer that ends first, or the stopwatch
+void timers_do(int what);                  // with that one: 0 pause or go on, 1 a minute more, 2 stop
+void timers_more(double sec);              // one more, without a name
+struct IsleCopy { wchar_t icon = 0; wstring t; Col col{0, 0, 0, 0}; vector<NoteAct> acts; };
+extern IsleCopy isle_copy;                 // what was copied and what can be done with it; without acts there is nothing to say
+bool isle_copied(const wstring& t);
+void isle_copied_picture();
+int isle_copy_ms();
+float isle_copy_w(Surface& u);
+void isle_copy_paint(Surface& u, Rc r, float a);
+void isle_drop();                          // away with these buttons
+void isle_picture(vector<uint32_t> px, int w, int h, const wstring& title, const wstring& sub, const wstring& file);
+wstring isle_way(const wstring& s);
+extern bool isle_shows;                    // what is being done can be seen on its button, no note is needed
+bool isle_away();                          // it makes itself small for a moment
+float isle_row_h();                        // 0: no row
+float isle_row_w();
+void isle_row(Surface& u, Rc r, float a, HMONITOR m);
+float isle_strip_h();                      // 0: no timer runs
+void isle_strip(Surface& u, Rc r, float a);
+enum { PG_TIMER = 1, PG_SOUND };
+void isle_open(int page, HMONITOR m);
+int isle_page(HMONITOR m);                 // 0: none is open there
+P2 isle_page_size();
+void isle_page_paint(Surface& u, Rc r, float a);
+void isle_sound(HMONITOR m);               // the other sound device, or asks which one
+float isle_level(Surface* s, float right, float cy, float a); // the line that moves with the voice, returns how wide it is
+void isle_tick();
+struct Second { int kind = 0; wstring t, tip; float full = 0; bool paused = false; }; // 1 timer 2 match 3 download
+Second isle_second(bool music);            // what stands in the small island
+float isle_second_w(Surface& u, const Second& s, bool open);
+bool isle_is_second(uint64_t k);           // the mouse is on it
+void isle_second_paint(Surface& u, Rc r, float a, const Second& s, bool open);
+void isle_rows(Surface& u, Rows& s);
+bool island_hot(HMONITOR m);               // shell.cpp: the mouse is on it
+bool island_seen_on(HMONITOR m);
+bool islands_level(bool draw);             // the resting ones, with the voice
+bool waves_voice(float level, float dt);   // waves.cpp; true: there is something new to paint. 0, 0: forget it
+wstring match_short();                     // "2 - 1"
+wstring down_short();                      // "3 MB/s"
+bool calc_typed(const wstring& s, double& v); // a sum, not a mere number
+vector<uint32_t> clip_pixels(int& w, int& h); // the picture in the clipboard
+bool shot_fits(int w, int h);
+void shot_edit(vector<uint32_t> px, int w, int h); // draw on a picture that is there already
+void text_from(vector<uint32_t> px, int w, int h); // copies the text in it
 struct WinFrame : Window {                 // a window with a name and a sign at its top
     wchar_t sign = 0;
     wstring name;
@@ -1104,8 +1173,8 @@ void order_go(const wstring& q);
 
 bool song_like(const Media& m, ULONGLONG now); // rt.cpp: a song, not a clip somebody flicks through
 float waves_room();                        // how wide they are in the resting island, 0: there are none
-void waves_paint(Surface& u, float x, float cy, float h, Col c, int n = 5); // says where they are; they are drawn over the finished picture
-void waves_over(Surface& u, bool again);   // again: only the bars, over what was there without them
+void waves_paint(Surface& u, float x, float cy, float h, Col c, int n = 5, int kind = 0); // says where they are; they are drawn over the finished picture
+void waves_over(Surface& u, bool again, int kind = -1);   // again: only the bars, over what was there without them
 void waves_gone(Surface* u);
 void waves_rows(Surface& u, Rows& s);
 void waves_end();

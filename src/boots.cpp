@@ -44,7 +44,7 @@ static string text_of(const vector<Boot>& v) {
     return utf8(o);
 }
 static long long now_ft() { FILETIME f; GetSystemTimeAsFileTime(&f); return (long long)f.dwHighDateTime << 32 | f.dwLowDateTime; }
-static long long signed_in() { // when this session began
+long long signed_in() { // when this session began
     HANDLE t;
     long long at = 0;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return 0;
@@ -166,6 +166,7 @@ void boots_tick(bool) {
     idle = id_, all = al;
     int sec = (int)((now_ft() - since) / 10000000);
     bool over = c.feed(part, 2);
+    if (early_line_waits()) over = false, c.still = 0; // Windows rests a moment before it begins with its list of programs
     if (!over && sec < 300) return;
     done = true, finish(since, std::max(1, over ? sec - 10 : sec));
 }

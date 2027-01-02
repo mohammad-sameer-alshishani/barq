@@ -237,6 +237,7 @@ void again_tick() { // once a second
         if (saved != L"-") saved = L"-", DeleteFileW(file().c_str());
         return;
     }
+    if (due && early_line_waits()) due = GetTickCount64() + WAIT; // they have not even begun
     if (due && GetTickCount64() >= due && !play.on) due = 0, ask(again_apps(), false);
     if (offer) {
         LASTINPUTINFO li{sizeof li};

@@ -16,6 +16,7 @@ static const Group groups[GROUPS] = {
      "bar.disk w;bar.h n 26 48;bar.join b;bar.left w;bar.right w;bar.on b;bar.screens w;bar.shape w;bar.titles b;"
      "dock.bin b;dock.folders b;dock.here b;dock.mag n 0 1;dock.mode w;dock.on b;dock.peek b;dock.screens w;dock.size n 28 72;dock.start b;dock.dirlist b;dock.dirnew b;dock.drop b;toss.on b;dock.each b;"
      "island.apps b;island.bounce b;island.copy b;island.date b;island.hijri b;island.hover b;island.lang b;island.look w;island.on b;island.scroll b;island.timer b;island.track b;island.volume b;"
+     "isle.row b;isle.names b;isle.smart b;isle.timer b;isle.mins w;isle.level b;isle.level.game b;isle.copy b;isle.copy.what w;isle.copy.secs n 2 12;isle.shot b;isle.shot.what w;isle.two w;isle.two.what w;isle.two.side w;start.early b;"
      "clock.bare b;clock.font w;clock.home b;clock.sec b;general.clock w;general.lang w;general.sunday b;quick.apps b"},
     {L"Desktop: cards, wallpapers, characters", L"سطح المكتب: الكروت والخلفيات والشخصيات", L"", L"", 0xE8B9,
      "cards w;cards.on b;cards.glass n 0 1;note.paper n 0 20;note.size n 12 30;photo.every n 1 1440;photo.mix b;photo.shape w;live.on b;live.bat b;live.depth b;live.fps n 5 60;live.mouse b;wall.fit w;"
@@ -37,12 +38,13 @@ static const Group groups[GROUPS] = {
     {L"Your own cards and looks", L"كروتك وأشكالك", L"", L"", 0xF246, ""},
     {L"Badges and the growing character", L"الأوسمة والشخصية اللي بتكبر", L"", L"", 0xE734,
      "badge.on b;badge.from n 0 99999999;badge.got t;badge.say b;pet.grow b;pet.grow.from n 0 99999999;pet.grow.level n 0 100;pet.grow.name t;pet.grow.say b;pet.grow.wear b;pet.grow.who w"},
-    {L"What starts programs", L"اللي بيشغّل برامج", L"Shortcuts, wheel, rules, dock, modes", L"الاختصارات والعجلة والقواعد والدوك والأوضاع", 0xE756, "mode.list w"},
+    {L"What starts programs", L"اللي بيشغّل برامج", L"Shortcuts, wheel, rules, dock, island, modes", L"الاختصارات والعجلة والقواعد والدوك والجزيرة والأوضاع", 0xE756, "mode.list w"},
     {L"Private: how you use this PC", L"خاص: كيف بتستخدم الجهاز", L"Screen time, games played, what you open often. Only tick it for yourself.", L"وقت الشاشة، والألعاب اللي لعبتها، وشو بتفتح كثير. علّمها بس إلك.", 0xE72E, ""},
 };
 vector<Layout> layouts_parse(const wstring& all); // handy.cpp
 wstring layouts_write(const vector<Layout>& v);
-static const wchar_t* const run_keys[] = {L"hotkey.list", L"wheel.items", L"rules.list", L"dock.pins"};
+static const wchar_t* const run_keys[] = {L"hotkey.list", L"wheel.items", L"rules.list", L"dock.pins", L"isle.items", L"isle.call", L"isle.game"};
+enum { W_WEB = (int)std::size(run_keys), W_MODE };
 constexpr size_t MOST_FILE = 6 << 20, MOST_ALL = 24 << 20, MOST_FILES = 400, MOST_RUNS = 300;
 
 // ================================================================ what may be in it
@@ -102,7 +104,7 @@ static int file_group(const wstring& n) { // -1: no such file
 static string hex(const string& s) { string o; for (uint8_t c : s) { char b[3]; sprintf_s(b, "%02x", c); o += b; } return o; }
 namespace {
 struct Pack { wstring made, version; vector<std::pair<wstring, string>> files; vector<wstring> gone; };
-struct Item { int where = 0; wstring mode, line, words; bool had = false, on = false; Seen seen; }; // something that starts programs; where: 0 to 3 run_keys, 4 start.web, 5 of a mode
+struct Item { int where = 0; wstring mode, line, words; bool had = false, on = false; Seen seen; }; // something that starts programs; where: one of run_keys, W_WEB: start.web, W_MODE: of a mode
 struct Found { Pack p; std::map<string, wstring> ini; vector<Item> runs; int left = 0, count[GROUPS]{}, change[GROUPS]{}; bool on[GROUPS]{}; }; // left: what was not taken
 }
 static string pack(const Pack& p) {
@@ -160,7 +162,7 @@ static string ini_text(const std::map<string, wstring>& m) { string o; for (auto
 
 // ================================================================ what starts programs, one by one
 static const wchar_t* where_name(int w) {
-    switch (w) { case 0: return T(L"Shortcut", L"اختصار"); case 1: return T(L"Wheel", L"العجلة"); case 2: return T(L"Rule", L"قاعدة"); case 3: return T(L"Dock", L"الدوك"); case 4: return T(L"Web search", L"البحث بالنت"); default: return T(L"Mode", L"وضع"); }
+    switch (w) { case 0: return T(L"Shortcut", L"اختصار"); case 1: return T(L"Wheel", L"العجلة"); case 2: return T(L"Rule", L"قاعدة"); case 3: return T(L"Dock", L"الدوك"); case 4: case 5: case 6: return T(L"Island", L"الجزيرة"); case W_WEB: return T(L"Web search", L"البحث بالنت"); default: return T(L"Mode", L"وضع"); }
 }
 static wstring clear_(const wstring& s) { wstring o; for (wchar_t c : s) if (c == 1) o += L'|'; else if (unseen_(c) || (c >= 0x200b && c <= 0x200f)) o += fmt(L"[U+%04X]", c); else o += c; return o; }
 static wstring run_words(int where, const wstring& l) { // "Notes >C:\\x.exe >key >arguments": what is started stands first and whole
@@ -187,11 +189,11 @@ static std::map<wstring, vector<Seen>> modes_of(const string& s) {
 }
 static vector<Item> runs_of(const std::map<string, wstring>& ini, const string& modes) {
     vector<Item> v;
-    for (int k = 0; k < 4; ++k) if (auto i = ini.find(utf8(run_keys[k])); i != ini.end()) for (auto& l : split(i->second, L'|')) if (l.find(L'>') != wstring::npos && l.size() < 4000) v.push_back({k, L"", l, run_words(k, l)});
-    if (auto i = ini.find("start.web"); i != ini.end() && !i->second.empty() && i->second.size() < 1000) v.push_back({4, L"", i->second, clear_(i->second)});
+    for (int k = 0; k < W_WEB; ++k) if (auto i = ini.find(utf8(run_keys[k])); i != ini.end()) for (auto& l : split(i->second, L'|')) if (l.find(L'>') != wstring::npos && l.size() < 4000) v.push_back({k, L"", l, run_words(k, l)});
+    if (auto i = ini.find("start.web"); i != ini.end() && !i->second.empty() && i->second.size() < 1000) v.push_back({W_WEB, L"", i->second, clear_(i->second)});
     for (auto& [id, list] : modes_of(modes)) {
         if (id.empty() || id.size() > 20 || !std::all_of(id.begin(), id.end(), [](wchar_t c) { return c < 127 && iswalnum(c); })) continue;
-        for (auto& s : list) v.push_back({5, id, s.app.target + L"\t" + s.app.args, clear_(id + L":  " + s.app.name + L"  \u203a  " + s.app.target + (s.app.args.empty() ? L"" : L"  \u203a  " + s.app.args)), false, false, s});
+        for (auto& s : list) v.push_back({W_MODE, id, s.app.target + L"\t" + s.app.args, clear_(id + L":  " + s.app.name + L"  \u203a  " + s.app.target + (s.app.args.empty() ? L"" : L"  \u203a  " + s.app.args)), false, false, s});
     }
     return v;
 }
@@ -270,16 +272,16 @@ static Pack chosen(const Found& f, const wstring& dir, const std::map<string, ws
     std::map<string, wstring> ini;
     for (auto& [k, v] : f.ini) if (int g = key_group(k, v); g >= 0 && f.on[g]) if (auto i = now.find(k); i == now.end() || i->second != v) ini[k] = v;
     if (f.on[G_RUNS]) {
-        for (int w = 0; w < 4; ++w) {
+        for (int w = 0; w < W_WEB; ++w) {
             auto i = now.find(utf8(run_keys[w]));
             wstring was = i == now.end() ? L"" : i->second, n = joined(was, f.runs, w);
             if (n != was) ini[utf8(run_keys[w])] = n;
         }
-        for (auto& r : f.runs) if (r.where == 4 && r.on && !r.had) ini["start.web"] = r.line;
+        for (auto& r : f.runs) if (r.where == W_WEB && r.on && !r.had) ini["start.web"] = r.line;
         string old = read_file(dir + L"\\modes.txt"), o;
         auto m = modes_of(old);
         bool any = false;
-        for (auto& r : f.runs) if (r.where == 5 && r.on && !r.had) m[r.mode].push_back(r.seen), any = true;
+        for (auto& r : f.runs) if (r.where == W_MODE && r.on && !r.had) m[r.mode].push_back(r.seen), any = true;
         if (any) { for (auto& [id, v] : m) if (!v.empty()) o += "M\t" + utf8(id) + "\n" + seen_text(v); p.files.push_back({L"modes.txt", o}); }
     }
     for (auto& [n, b] : f.p.files) if (f.on[file_group(n)] && read_file(dir + L"\\" + n) != b) p.files.push_back({n, b});

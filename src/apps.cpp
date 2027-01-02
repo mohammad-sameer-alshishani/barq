@@ -403,6 +403,7 @@ ID2D1Bitmap* icon(const wstring& target) {
     }).detach();
     return nullptr;
 }
+void icons_again() { std::erase_if(icon_cache, [](auto& e) { return !e.second.b; }); touch_all(); }
 void icons_trim() { // icons only Start needed are let go when it closes
     ULONGLONG now = GetTickCount64();
     std::erase_if(icon_cache, [&](auto& e) {

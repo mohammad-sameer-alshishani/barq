@@ -23,10 +23,24 @@ static bool on_bar(const wchar_t* k) {
         for (auto& i : cfg.list(z, z[4] == 'l' ? bar_left : bar_right)) if (i == k) return true;
     return false;
 }
+static bool may_replace() {
+#ifdef BARQ_PROF
+    if (cfg.b("test.await", false)) return true; // on a desktop of its own, with a made-up Explorer
+#endif
+    return !try_mode;
+}
 static void replace(bool on) { // our bar instead of the one of Windows
-    if (try_mode) return;
-    if (on) taskbar_hide(true), tray_start();
-    else tray_stop(), taskbar_hide(false);
+    if (!may_replace()) return;
+    if (!on) tray_stop(), taskbar_hide(false);
+    else if (explorer_there()) taskbar_hide(true), tray_start(); // else when it comes: explorer_came()
+}
+static void explorer_came(int step) { // Barq was there first
+    if (step == 1) { if (cfg.b("bar.replace", true)) replace(true); shell_room(); return; }
+    shell_room(), cards_build(), live_sync(), icons_again();
+    SetTimer(host, 501, 5000, [](HWND h, UINT, UINT_PTR i, DWORD) { // what Windows was not ready for a moment after the sign-in
+        KillTimer(h, i), icons_again(), apps_scan(), media_again(), radios_get(), shell_room(), touch_all();
+        if (!weather.ok) weather_load();
+    });
 }
 static void trim() { // what a panel or a page needed goes back to Windows
     PROF("trim");
@@ -53,6 +67,7 @@ void config_changed(const string& k) {
     if (is("pray.") || is("iqama.") || is("weather.") || is("hijri.")) pray_reset(), shell_update();
     if (is("look.auto") || is("look.time")) sky_tick(true);
     if (is("keys.tools")) tool_keys();
+    if (is("start.early")) early_sync();
     if (is("mic.")) mic_init();
     if (is("mic.") || is("keys.modes") || is("mode.list")) own_keys();
     if (is("shot.key")) shot_keys();
@@ -201,6 +216,7 @@ static LRESULT CALLBACK host_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         else if (w == T_GLASS) glass_apply();
         else if (w == T_BATS) bats_read();
         return 0;
+    case WM_SIGNIN: early_line(); return 0;
     case WM_HOOKKEY: if (w >= 3) tabs_key((int)w); else if (w == 2) tasks_open(); else panel_toggle_key(w ? L"clip" : L"start"); return 0;
     case WM_HOTKEY:
         if (w == 1 && !try_mode) cfg.set("bar.replace", !cfg.b("bar.replace", true));
@@ -436,6 +452,8 @@ bool selftest_cities();
 bool selftest_timers();
 bool selftest_voice();
 bool selftest_week();
+bool selftest_early();
+bool selftest_isle();
 bool selftest_lan();
 bool selftest_remote();
 bool selftest_send();
@@ -507,6 +525,8 @@ static int selftest() {
     check(selftest_cities(), "the time in every city, found in both languages");
     check(selftest_timers(), "timers and stopwatch over a restart");
     check(selftest_voice(), "a tone written as a voice note and read back");
+    check(selftest_isle(), "buttons of the island, and what was copied");
+    check(selftest_early(), "the task that starts Barq at the sign-in");
     check(selftest_lan(), "encryption against the published examples");
     check(selftest_remote(), "the phone remote: pairing, signatures, strange requests");
     check(selftest_send(), "files to another PC: pairing, encryption, names");
@@ -643,6 +663,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     extern int hear_test(const wstring&, const wstring&, int, int);
     if (has(L"--heartest")) return hear_test(arg(L"--heartest"), arg(L"--heartest", 2), _wtoi(arg(L"--heartest", 3).c_str()), _wtoi(arg(L"--heartest", 4).c_str()));
 #endif
+#ifdef BARQ_PROF
+    extern int early_probe(const wstring&, const wstring&), pretend_explorer(int);
+    if (has(L"--probe")) return early_probe(arg(L"--probe"), arg(L"--probe", 2));
+    if (has(L"--pretend")) return pretend_explorer(_wtoi(arg(L"--pretend").c_str()));
+#endif
     if (has(L"--tweak")) return tweak_main(arg(L"--tweak"), arg(L"--tweak", 2) == L"on");
     if (has(L"--startup")) return startup_main(_wtoi(arg(L"--startup", 1).c_str()), _wtoi(arg(L"--startup", 2).c_str()), _wtoi(arg(L"--startup", 3).c_str()), arg(L"--startup", 4));
 
@@ -681,6 +706,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     }
 #endif
 
+    if (bool task = has(L"--early"); (task || has(L"--signin")) && !early_enter(task)) return 0;
     if (!has(L"--quit") && arc_start(arg(L"--after"))) cfg.load(), shelf_load(), language(); // a backup was restored
     if (HWND other = FindWindowW(L"BarqHost", nullptr)) { // already running
         if (has(L"--quit")) { PostMessageW(other, WM_CLOSE, 0, 0); return 0; }
@@ -719,11 +745,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (pray_home()) cfg.v["cards"] += fmt(L";pray:%d:%d:1.00", r.right - 380, r.top + 470);
         SetTimer(host, T_SAVE, 1000, nullptr);
     }
+    if (!explorer_there() && may_replace()) explorer_await(explorer_came);
     if (cfg.b("bar.replace", true)) replace(true);
     sky_tick(true);
     shell_build();
     cards_build();
     overlay_build();
+    early_ready();
     RegisterShellHookWindow(host);
     AddClipboardFormatListener(host);
     WTSRegisterSessionNotification(host, NOTIFY_FOR_THIS_SESSION);
@@ -736,6 +764,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     glass_refresh(), live_sync(), news_sync(), wintools_sync(), files_sync(), more_init();
     SetCoalescableTimer(host, T_TICK, 1000, nullptr, 150);
     SetTimer(host, T_TRIM, 6000, nullptr);
+    self_start_renew(), early_sync();
     if (has(L"--settings")) settings_open(arg(L"--settings").c_str());
 
     MSG m;

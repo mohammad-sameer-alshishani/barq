@@ -144,6 +144,11 @@ static wstring short_name(const wstring& s, size_t most) {
     wstring ext = dot != wstring::npos && s.size() - dot <= 6 ? s.substr(dot + 1) : L"";
     return trim(s.substr(0, most - ext.size() - 1)) + L"…" + ext;
 }
+wstring down_short() {
+    double size = 0, speed = 0;
+    for (auto& d : downs) size += d.size, speed += d.speed;
+    return downs.empty() ? L"" : speed > 1000 ? mid(size_text(speed) + L"/s") : mid(size_text(size));
+}
 wstring down_line() {
     if (downs.empty()) return L"";
     double size = 0, speed = 0;

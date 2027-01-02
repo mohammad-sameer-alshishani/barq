@@ -404,8 +404,11 @@ void clip_changed() {
             if (auto* p = (const wchar_t*)GlobalLock(h)) t.assign(p, wcsnlen(p, std::min<size_t>(GlobalSize(h) / 2, 20000))), GlobalUnlock(h);
         }
     }
+    bool picture = !secret && trim(t).empty() && GetClipboardOwner() != host && !IsClipboardFormatAvailable(CF_HDROP) && float_clip_there();
     CloseClipboard();
+    if (picture && !line_on()) isle_copied_picture();
     if (trim(t).empty()) return;
+    bool more = !line_on() && isle_copied(t);
     bool pin_ = false;
     for (size_t i = 0; i < clips.size(); ++i)
         if (clips[i].t == t) { pin_ = clips[i].pinned; clips.erase(clips.begin() + i); break; }
@@ -413,7 +416,7 @@ void clip_changed() {
     size_t max_ = (size_t)cfg.f("clip.max", 25);
     for (size_t i = clips.size(); i-- > 0 && clips.size() > max_;)
         if (!clips[i].pinned) clips.erase(clips.begin() + i);
-    if (cfg.b("island.copy", true) && !line_on()) island_say(4);
+    if ((more || cfg.b("island.copy", true)) && !line_on()) island_say(4);
     panels_touch();
 }
 void clip_use(const wstring& t, bool paste) {

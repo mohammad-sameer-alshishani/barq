@@ -272,11 +272,29 @@ int startup_main(int folder, int wow, int on, const wstring& name) {
     for (auto& s : startup_list()) if (s.root == HKEY_LOCAL_MACHINE && s.folder == !!folder && s.wow == !!wow && s.name == name) return startup_mark(s, on) ? 0 : 1;
     return 2;
 }
-bool self_start() { return !reg_str(HKEY_CURRENT_USER, RUN_, L"Barq").empty(); }
+static const Startup self_{L"Barq", L"", HKEY_CURRENT_USER, false, false, true};
+bool self_start_gone() { return reg_str(HKEY_CURRENT_USER, RUN_, L"Barq").empty(); }
+bool self_start_ours() { return lower(reg_str(HKEY_CURRENT_USER, RUN_, L"Barq")).rfind(L"\"" + lower(exe_path()) + L"\"", 0) == 0; }
+bool self_start() { // the entry is there, and the Task Manager has not switched it off
+    BYTE b[12]{};
+    DWORD n = sizeof b;
+    return !self_start_gone() && (RegGetValueW(HKEY_CURRENT_USER, APPR L"Run", L"Barq", RRF_RT_REG_BINARY, nullptr, b, &n) || !(b[0] & 1));
+}
 void set_self_start(bool on) {
-    wstring c = L"\"" + exe_path() + L"\"";
-    if (on) RegSetKeyValueW(HKEY_CURRENT_USER, RUN_, L"Barq", REG_SZ, c.c_str(), (DWORD)(c.size() + 1) * 2);
+#ifndef BARQ_PROF // a test leaves the real list alone
+    wstring c = L"\"" + exe_path() + L"\" --signin";
+    if (on) { RegSetKeyValueW(HKEY_CURRENT_USER, RUN_, L"Barq", REG_SZ, c.c_str(), (DWORD)(c.size() + 1) * 2); if (!self_start()) startup_mark(self_, true); }
     else RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_, L"Barq");
+    early_sync();
+#endif
+}
+void self_start_renew() { // an entry from before 0.15 would open the settings when Barq is there already
+    if (!demo && !try_mode && self_start_ours() && reg_str(HKEY_CURRENT_USER, RUN_, L"Barq").find(L"--signin") == wstring::npos) {
+#ifndef BARQ_PROF
+        wstring c = L"\"" + exe_path() + L"\" --signin";
+        RegSetKeyValueW(HKEY_CURRENT_USER, RUN_, L"Barq", REG_SZ, c.c_str(), (DWORD)(c.size() + 1) * 2);
+#endif
+    }
 }
 
 // ================================================================ Barq itself
@@ -324,7 +342,7 @@ int uninstall() {
     if (MessageBoxW(nullptr, T(L"Remove Barq from this PC? The Windows taskbar comes back. Your settings are kept.", L"بدك تزيل برق عن الجهاز؟ شريط الويندوز بيرجع، وإعداداتك بتضل محفوظة."), L"Barq", MB_YESNO | MB_ICONQUESTION) != IDYES) return 1;
     quit_running();
     restore_everything();
-    set_self_start(false);
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_, L"Barq"), early_drop();
     DeleteFileW(link_file().c_str());
     RegDeleteTreeW(HKEY_CURRENT_USER, UNINST);
     if (installed_copy()) { // a program can't delete itself while it runs

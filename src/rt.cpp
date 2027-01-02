@@ -239,9 +239,10 @@ void media_init() {
             mgr.SessionsChanged([](auto&&, auto&&) { media_list(), media_soon(); });
             media_list();
             media_soon();
-        } catch (...) {}
+        } catch (...) { mgr = nullptr; }
     });
 }
+void media_again() { if (!mgr) media_init(); } // right after the sign-in Windows may not have been ready
 static Session media_session() { // the program behind what is shown
     std::lock_guard l(src_lock);
     for (auto& q : srcs) if (q->m.key == media.key) return q->s;

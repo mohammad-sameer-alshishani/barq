@@ -158,6 +158,7 @@ static const Page pages[] = {
     {L"ms-settings:about", L"About this PC", L"حول هذا الجهاز"}, {L"ms-settings:printers", L"Printers", L"الطابعات"},
     {L"ms-settings:privacy", L"Privacy", L"الخصوصية"}, {L"control", L"Control Panel", L"لوحة التحكم"},
 };
+bool calc_typed(const wstring& s, double& v) { return Calc::eval(s, v); }
 vector<Kind> barq_pages() { vector<Kind> v; for (auto& p : pages) if (!wcsncmp(p.uri, L"barq:", 5)) v.push_back({p.uri, p.en, p.arb, 0}); return v; }
 static std::unordered_map<wstring, int> used;
 static void used_load() {

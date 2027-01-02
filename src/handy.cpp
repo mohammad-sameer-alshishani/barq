@@ -109,6 +109,32 @@ static void lens_paint(Lens* l, HDC dc, RECT d) {
     BitBlt(dc, d.left, d.top, w, h, m, 0, 0, SRCCOPY);
     SelectObject(m, old), DeleteObject(b), DeleteDC(m);
 }
+static void text_read(wstring t) {
+    if (t.empty()) { note_say({L"", 0xE8D2, T(L"No text found there", L"ما لقيت نص هون"), T(L"Try a larger area", L"جرّب مساحة أكبر")}, 3000); return; }
+    clip_use(t, false);
+    wstring one = t.substr(0, 60);
+    for (auto& c : one) if (c < 32) c = L' ';
+    note_say({L"", 0xE8D2, T(L"Text copied", L"انتسخ النص"), one}, 4000);
+}
+void text_from(vector<uint32_t> px, int w, int h) { // small letters are read far better when the picture is enlarged
+    if (px.size() != (size_t)w * h || w < 1 || h < 1) return;
+    int k = h < 60 && w < 800 ? 3 : w < 1300 && h < 900 ? 2 : 1;
+    if (k > 1) {
+        vector<uint32_t> o((size_t)w * k * h * k);
+        for (int y = 0; y < h * k; ++y) for (int x = 0; x < w * k; ++x) { // between the dots
+            float fx = std::clamp((x + .5f) / k - .5f, 0.f, w - 1.f), fy = std::clamp((y + .5f) / k - .5f, 0.f, h - 1.f);
+            int x0 = (int)fx, y0 = (int)fy, x1 = std::min(x0 + 1, w - 1), y1 = std::min(y0 + 1, h - 1);
+            unsigned a = px[(size_t)y0 * w + x0], b = px[(size_t)y0 * w + x1], c = px[(size_t)y1 * w + x0], d = px[(size_t)y1 * w + x1], r = 0xff000000;
+            for (int s : {0, 8, 16}) {
+                float t = (a >> s & 255) * (1 - fx + x0) + (b >> s & 255) * (fx - x0), u = (c >> s & 255) * (1 - fx + x0) + (d >> s & 255) * (fx - x0);
+                r |= (unsigned)std::lround(t * (1 - fy + y0) + u * (fy - y0)) << s;
+            }
+            o[(size_t)y * w * k + x] = r;
+        }
+        px = std::move(o), w *= k, h *= k;
+    }
+    read_text(std::move(px), w, h, text_read);
+}
 static void lens_text(Lens* l) { // cut out, enlarged: small letters are read far better that way
     RECT s = l->sel();
     int w = s.right - s.left, h = s.bottom - s.top;
@@ -133,13 +159,7 @@ static void lens_text(Lens* l) { // cut out, enlarged: small letters are read fa
     }
     SelectObject(dc, old), DeleteObject(b), DeleteDC(dc);
     lens_close();
-    read_text(std::move(px), W, H, [](wstring t) {
-        if (t.empty()) { note_say({L"", 0xE8D2, T(L"No text found there", L"ما لقيت نص هون"), T(L"Try a larger area", L"جرّب مساحة أكبر")}, 3000); return; }
-        clip_use(t, false);
-        wstring one = t.substr(0, 60);
-        for (auto& c : one) if (c < 32) c = L' ';
-        note_say({L"", 0xE8D2, T(L"Text copied", L"انتسخ النص"), one}, 4000);
-    });
+    read_text(std::move(px), W, H, text_read);
 }
 static LRESULT CALLBACK lens_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     Lens* q = lens;

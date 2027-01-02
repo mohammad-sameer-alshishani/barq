@@ -643,7 +643,7 @@ static void live_start() {
     resting_ = false;
 }
 void live_sync() { // the file with the settings has just been written
-    if (demo) return;
+    if (demo || explorer_waits()) return; // its desktop comes first
     if (!wanted_live()) return live_end();
     wstring now;
     for (auto& [k, v] : cfg.v) if (k.rfind("live.", 0) == 0 || k.rfind("pet.", 0) == 0 || k.rfind("snow.", 0) == 0 || k == "general.lang" || k == "weather.lat" || k == "weather.lon") now += wide(k) + v + L"\n";

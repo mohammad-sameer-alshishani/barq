@@ -35,6 +35,7 @@ void icons_desktop(bool show) {
 }
 
 static UINT bar_state = 0;
+static int bar_kept = -1; // how it was before the last time, told by restore.txt while Explorer was not there yet
 extern vector<HWND> glass_windows(); // glass.cpp
 void mark_restore() {
     if (demo) return;
@@ -65,7 +66,7 @@ void taskbar_hide(bool hide) {
     if (!h || hide == hidden_bar) return;
     APPBARDATA d{sizeof d, h};
     if (hide) {
-        bar_state = (UINT)SHAppBarMessage(ABM_GETSTATE, &d);
+        bar_state = bar_kept >= 0 ? (UINT)bar_kept : (UINT)SHAppBarMessage(ABM_GETSTATE, &d), bar_kept = -1;
         hidden_bar = true;
         mark_restore();
         set_state(h, ABS_AUTOHIDE); // gives its strip of the screen back
@@ -93,6 +94,7 @@ void restore_everything(DWORD by) {
         if (f[0] == L"bar" && v >= 0) {
             each_bar([](HWND x) { ShowWindowAsync(x, SW_SHOWNA); });
             if (HWND h = real_tray()) set_state(h, (UINT)v);
+            else bar_kept = (int)v;
         } else if (f[0] == L"icons" && v) {
             if (HWND x = desktop_list()) ShowWindowAsync(x, SW_SHOWNA);
         } else if (f[0] == L"top" && IsWindow((HWND)v)) {
@@ -378,8 +380,30 @@ void keys_stop() {
 }
 
 // Explorer was started anew: its taskbar is back and knows nothing of us.
+// At the sign-in Barq may be there before Explorer. Then its taskbar is hidden as soon as it answers, before anybody has seen it.
+static constexpr UINT_PTR T_AWAIT = 500;
+static bool waits = false;
+static int step_ = 0;
+static ULONGLONG wait_from = 0, tray_at = 0;
+static std::function<void(int)> then_;
+static HWND known = nullptr;
+bool explorer_there() { return real_tray() != nullptr; }
+bool explorer_waits() { return waits; }
+static void CALLBACK await_look(HWND h, UINT, UINT_PTR t, DWORD) {
+    ULONGLONG n = GetTickCount64();
+    DWORD_PTR r;
+    HWND b = real_tray();
+    if (!b) { if (n - wait_from > 60000) SetTimer(h, t, 1000, await_look); return; } // another shell, or none at all
+    if (!step_) {
+        if (!SendMessageTimeoutW(b, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 15, &r)) return;
+        step_ = 1, tray_at = n, known = b, SetTimer(h, t, 60, await_look), then_(1);
+    }
+    taskbar_keep(); // for some seconds Explorer may still show it once more
+    if (step_ == 1 && (FindWindowExW(FindWindowW(L"Progman", nullptr), nullptr, L"SHELLDLL_DefView", nullptr) || desktop_list() || n - tray_at > 8000)) step_ = 2, waits = false, then_(2);
+    if (step_ == 2 && n - tray_at > 20000) KillTimer(h, t);
+}
+void explorer_await(std::function<void(int)> then) { waits = true, step_ = 0, wait_from = GetTickCount64(), then_ = std::move(then), SetTimer(host, T_AWAIT, 60, await_look); }
 void taskbar_again() {
-    static HWND known = nullptr;
     HWND now = real_tray();
     if (now == known) return;
     bool first = !known;

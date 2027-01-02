@@ -20,6 +20,7 @@ void thirteen_init() { if (!demo) keys_sync(), match_changed("match.start"); }
 void thirteen_tick(bool locked) {
     static unsigned n = 0;
     limit_tick(locked), boots_tick(locked), match_tick(locked);
+    if (!locked) isle_tick();
     if (++n % 5 == 1) sky_say();
     if (!locked) story_tick();
 }
@@ -54,7 +55,7 @@ void tall_rows(Surface& u, Rows& s) {
 bool thirteen_test(int, int) { return false; }
 #else
 bool thirteen_test(int n, int l) { // 480 to 499
-    extern void test_limit(int), test_story(int), test_boots(int), test_match(int), test_tall(int), test_tapes(int), test_toss(int);
+    extern void test_limit(int), test_story(int), test_boots(int), test_match(int), test_tall(int), test_tapes(int), test_toss(int), test_isle(int);
     if (n == 480) test_limit(l);
     else if (n == 481) test_story(l);
     else if (n == 482) test_boots(l);
@@ -62,6 +63,7 @@ bool thirteen_test(int n, int l) { // 480 to 499
     else if (n == 484) test_tall(l);
     else if (n == 485) test_tapes(l);
     else if (n == 486) test_toss(l);
+    else if (n == 487) test_isle(l);
     else return false;
     return true;
 }

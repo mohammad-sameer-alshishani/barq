@@ -225,12 +225,13 @@ static void finish(vector<uint32_t> px, int w, int h, bool save) {
     bg([px = std::move(px), w, h, save]() mutable {
         string png = png_of(px, w, h);
         wstring f = save ? keep_file(png) : L"";
-        ui([px = std::move(px), png = std::move(png), w, h, save, f] {
+        ui([px = std::move(px), png = std::move(png), w, h, save, f]() mutable {
             wstring size = fmt(L"\u200E%d × %d\u200E", w, h);
-            if (save && !f.empty()) { note_say({L"", 0xE722, T(L"Screenshot saved", L"انحفظت اللقطة"), f.substr(f.find_last_of(L'\\') + 1)}, 4000); return; }
+            if (save && !f.empty()) { isle_picture(std::move(px), w, h, T(L"Screenshot saved", L"انحفظت اللقطة"), f.substr(f.find_last_of(L'\\') + 1), f); return; }
             bool ok = to_clipboard(px, w, h, png); // what could not be saved is not lost
             if (save) note_say({L"", 0xE783, T(L"That folder can not be written to", L"ما قدرت أحفظ بهالمجلد"), ok ? T(L"The screenshot is copied instead", L"نسختلك اللقطة بدالها") : L""}, 6000);
-            else note_say({L"", 0xE722, ok ? T(L"Screenshot copied", L"انتسخت اللقطة") : T(L"The clipboard is busy", L"الحافظة مشغولة"), size}, 3000);
+            else if (ok) isle_picture(std::move(px), w, h, T(L"Screenshot copied", L"انتسخت اللقطة"), size, L"");
+            else note_say({L"", 0xE722, T(L"The clipboard is busy", L"الحافظة مشغولة"), size}, 3000);
         });
     });
 }
@@ -680,6 +681,26 @@ void shot_open() {
     s->h = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"BarqShot", L"Barq", WS_POPUP, s->v.left, s->v.top, s->raw.w, s->raw.h, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     ShowWindow(s->h, SW_SHOW);
     activate(s->h);
+}
+bool shot_fits(int w, int h) { // a screen shows all of it, with its real dots
+    POINT p;
+    GetCursorPos(&p);
+    MONITORINFO mi{sizeof mi};
+    GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &mi);
+    return w > 0 && h > 0 && w <= mi.rcMonitor.right - mi.rcMonitor.left && h <= mi.rcMonitor.bottom - mi.rcMonitor.top;
+}
+void shot_edit(vector<uint32_t> px, int w, int h) { // the picture lies in the middle of the screen with the mouse, the tools are there at once
+    if (shot || px.size() != (size_t)w * h || !shot_fits(w, h)) return;
+    shot_open();
+    if (!shot) return;
+    POINT p;
+    GetCursorPos(&p);
+    MONITORINFO mi{sizeof mi};
+    GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &mi);
+    const RECT& m = mi.rcMonitor;
+    int x = (m.left + m.right - w) / 2 - shot->v.left, y = (m.top + m.bottom - h) / 2 - shot->v.top;
+    for (int i = 0; i < h; ++i) for (int j = 0; j < w; ++j) shot->raw.px[(size_t)(y + i) * shot->raw.w + x + j] = px[(size_t)i * w + j] | 0xff000000;
+    shot->choose({x, y, x + w, y + h});
 }
 void shot_soon() {
     panels_close();

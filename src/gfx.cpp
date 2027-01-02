@@ -805,6 +805,7 @@ void Surface::hide(bool animated) {
 }
 void Surface::render() {
     PROF("render " + string(typeid(*this).name()));
+    before();
     if (!mem || bw != pw || bh != ph) {
         if (mem) DeleteDC(mem);
         if (bmp) DeleteObject(bmp);

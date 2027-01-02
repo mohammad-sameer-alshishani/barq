@@ -108,18 +108,41 @@ static double sec_of(const wstring& s) { // "10" are minutes, "1:30" and "1:00:0
 }
 
 bool timers_any() { return timer_.on || !more_.empty() || watch.on; }
+static const Timer_* first_of(int& n, int& at);
 bool timers_near(wstring& t, float& full) { // what the island shows: the one that ends first
-    const Timer_* best = nullptr;
-    int n = 0;
-    auto look = [&](const Timer_& x) { if (!x.on) return; ++n; if (!best || (best->paused && !x.paused) || (best->paused == x.paused && x.now() < best->now())) best = &x; };
-    look(timer_);
-    for (auto& m : more_) look(m.t);
+    int n, at;
+    const Timer_* best = first_of(n, at);
     if (best) t = mmss(best->now()), full = (float)(best->now() / std::max(1.0, best->total));
     else if (watch.on) { double s = watch_now(watch); t = mmss(std::floor(s)), full = (float)(fmod(s, 60) / 60); }
     else return false;
     if (int rest = n - 1 + (best && watch.on); rest > 0) t += fmt(L"  +%d", rest);
     return true;
 }
+static const Timer_* first_of(int& n, int& at) { // at: -1 the one of the island, else which of the others
+    const Timer_* best = nullptr;
+    n = 0, at = -1;
+    auto look = [&](const Timer_& x, int i) { if (!x.on) return; ++n; if (!best || (best->paused && !x.paused) || (best->paused == x.paused && x.now() < best->now())) best = &x, at = i; };
+    look(timer_, -1);
+    for (size_t i = 0; i < more_.size(); ++i) look(more_[i].t, (int)i);
+    return best;
+}
+Near timers_first() {
+    if (demo) return demo_isle ? Near{true, false, false, false, T(L"Tea", L"الشاي"), L"4:12", .42f, 0} : Near{};
+    int n, at;
+    Near o;
+    if (const Timer_* t = first_of(n, at)) o.on = true, o.paused = t->paused, o.focus = t->focus, o.name = at < 0 ? L"" : more_[at].name, o.t = mmss(t->now()), o.full = (float)(t->now() / std::max(1.0, t->total)), o.more = n - 1;
+    else if (watch.on) { double s = watch_now(watch); o.on = o.watch = true, o.t = mmss(std::floor(s)), o.full = (float)(fmod(s, 60) / 60); }
+    return o;
+}
+void timers_do(int what) {
+    int n, at;
+    const Timer_* t = first_of(n, at);
+    if (!t) { if (watch.on && what != 1) { watch.sum = watch_now(watch), watch.on = false; save(), shell_update(), island_touch_all(); } return; }
+    Timer_& x = const_cast<Timer_&>(*t);
+    if (what == 0) pause(x); else if (what == 1) longer(x); else if (at < 0) timer_start(0, false), save(); else drop(at);
+    island_touch_all();
+}
+void timers_more(double sec) { if (timer_.on) add(L"", sec); else timer_start(sec, false), save(); island_touch_all(); }
 static vector<Over> tell; // they have ended and it was not said yet
 static bool late = false; // Barq was not running then
 static void say(const Over& o) {

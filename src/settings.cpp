@@ -327,6 +327,10 @@ struct Settings : Window, Rows {
         sw(T(L"Show what is in them", L"ورجيني شو فيها"), T(L"A click opens it above the dock. A folder can also be dropped onto the dock.", L"الكبسة بتفتحها فوق الدوك. وبتقدر كمان ترمي مجلد على الدوك."), "dock.folders", true);
         button(id("pdir"), {x, y + 4, 190, 38}, 0xE8B7, T(L"Add a folder", L"إضافة مجلد"), [this] { dockdir_ask(h); }, true), y += 52;
     }
+    void p_isle() {
+        title(T(L"Island buttons", L"كبسات الجزيرة"), T(L"Buttons, the timer, calls, what you copy. Every part has its own switch.", L"كبسات ومؤقت ومكالمات وشو نسخت. وكل إشي إله مفتاحه."));
+        isle_rows(*this, *this);
+    }
     void p_island() {
         title(T(L"Island", L"الجزيرة"), T(L"The pill in the middle grows when something happens.", L"الكبسولة اللي بالنص بتكبر لما يصير إشي."));
         sw(T(L"Show the island", L"إظهار الجزيرة"), L"", "island.on", true);
@@ -1117,13 +1121,11 @@ struct Settings : Window, Rows {
     }
     void p_start() {
         title(T(L"Startup programs", L"برامج بدء التشغيل"), T(L"The fewer start with Windows, the faster it is ready. Nothing is deleted.", L"كل ما قلّوا، الجهاز بيجهز أسرع. وما بينحذف إشي."));
+        early_rows(*this, *this);
+        head(T(L"Where you left off", L"وين وقفت"));
         sw(T(L"Pick up where I left off", L"كمّل من وين وقفت"), T(L"After you sign in, Barq offers to open what was open last time", L"لما تفتح الجهاز، برق بيقترح يفتح اللي كان مفتوح آخر مرة"), "again.on", true);
         if (cfg.b("again.on", true)) {
             sw(T(L"At the same places", L"وبنفس أماكنهم"), T(L"Every window goes back to its screen and size", L"كل نافذة بترجع لشاشتها وحجمها"), "again.place", true);
-            if (!demo && !self_start()) {
-                Rc r = row(T(L"Start Barq with Windows", L"شغّل برق مع الويندوز"), T(L"Without it the question comes when you open Barq yourself", L"بدونها السؤال بيطلع لما تفتح برق بإيدك"), 58, 80);
-                toggle(id("self2"), {r.r() - 62, r.cy() - 12, 44, 24}, false, [](bool v) { set_self_start(v); });
-            }
             auto no = cfg.list("again.not", L"", L'|');
             for (size_t i = 0; i < no.size(); ++i) drop_row(id("an", i), T(L"Never: ", L"ما بينقترح: ") + no[i].substr(no[i].find_last_of(L'\\') + 1), L"", 0xE711, [no, i]() mutable { no.erase(no.begin() + i), cfg.setlist("again.not", no, L'|'); });
             button(id("agtry"), {x, y + 4, 190, 38}, 0xE7F4, T(L"See what it looks like", L"شوف شكل السؤال"), [] { again_sample(); }), y += 54;
@@ -1260,7 +1262,7 @@ struct Settings : Window, Rows {
 
     struct P { const wchar_t *k, *n; wchar_t i; };
     static vector<P> pages() {
-        return {{L"look", T(L"Look", L"المظهر"), 0xE790}, {L"bar", T(L"Bar", L"البار"), 0xE700}, {L"dock", T(L"Dock", L"الدوك"), 0xE90E}, {L"island", T(L"Island", L"الجزيرة"), 0xE7F4}, {L"panels", T(L"Start, keys and weather", L"ستارت والأزرار والطقس"), 0xE71D},
+        return {{L"look", T(L"Look", L"المظهر"), 0xE790}, {L"bar", T(L"Bar", L"البار"), 0xE700}, {L"dock", T(L"Dock", L"الدوك"), 0xE90E}, {L"island", T(L"Island", L"الجزيرة"), 0xE7F4}, {L"isle", T(L"Island buttons", L"كبسات الجزيرة"), 0xE7C9}, {L"panels", T(L"Start, keys and weather", L"ستارت والأزرار والطقس"), 0xE71D},
             {L"wall", T(L"Wallpapers", L"الخلفيات"), 0xEB9F}, {L"pets", T(L"Characters", L"الشخصيات"), 0xED54}, {L"cards", T(L"Desktop cards", L"كروت سطح المكتب"), 0xF0E2}, {L"wins", T(L"Windows", L"النوافذ"), 0xE737}, {L"screens", T(L"Screens", L"الشاشات"), 0xE977}, {L"", L"", 0},
             {L"pray", T(L"Prayer and Ramadan", L"الصلاة ورمضان"), 0xE708}, {L"days", T(L"Adhkar and occasions", L"الأذكار والمناسبات"), 0xE734}, {L"day", T(L"Your day", L"يومك"), 0xE787}, {L"modes", T(L"Modes and screen time", L"الأوضاع ووقت الشاشة"), 0xE821}, {L"over", T(L"Games", L"الألعاب"), 0xE7FC}, {L"", L"", 0},
             {L"shots", T(L"Screenshots", L"لقطات وتسجيل"), 0xE722}, {L"files", T(L"Files and disks", L"الملفات والأقراص"), 0xE8B7}, {L"devices", T(L"Phone and devices", L"التلفون والأجهزة"), 0xE8EA}, {L"safe", T(L"Privacy and safety", L"الخصوصية والأمان"), 0xE72E},
@@ -1270,6 +1272,7 @@ struct Settings : Window, Rows {
         if (page == L"bar") p_bar();
         else if (page == L"dock") p_dock();
         else if (page == L"island") p_island();
+        else if (page == L"isle") p_isle();
         else if (page == L"panels") p_panels();
         else if (page == L"wall") p_wall();
         else if (page == L"pets") p_pets();

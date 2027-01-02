@@ -179,6 +179,9 @@ wstring update_before() {
 void update_undo() {
     if (update_before().empty()) return;
     cfg.v["update.skip"] = BARQ_VERSION, cfg.dirty = true, cfg.save(); // do not offer this one again by itself
+#ifndef BARQ_PROF
+    early_drop(); // it may be one that knows nothing of the task
+#endif
     start_new(old_file());
 }
 void update_tick() {

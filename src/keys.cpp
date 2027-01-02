@@ -153,6 +153,7 @@ static const Kind own_acts[] = {
     {L"barq:wmax", L"Window: large or as before", L"النافذة: تكبير أو زي ما كانت", 0xE922}, {L"barq:wmin", L"Window: minimise", L"النافذة: تصغير", 0xE921}, {L"barq:wclose", L"Window: close", L"النافذة: إغلاق", 0xE8BB},
     {L"barq:wback", L"Page back", L"الصفحة اللي قبل", 0xE72B}, {L"barq:wnext", L"Page forward", L"الصفحة اللي بعد", 0xE72A}, {L"barq:wfresh", L"Load again (F5)", L"تحديث (F5)", 0xE72C},
     {L"barq:wtab", L"Close the tab", L"إغلاق التبويب", 0xE894}, {L"barq:wuntab", L"Bring back the closed tab", L"رجّع التبويب اللي تسكّر", 0xE7A7}, {L"barq:wtabnext", L"Next tab", L"التبويب اللي بعده", 0xE76C}, {L"barq:wtabprev", L"Tab before", L"التبويب اللي قبله", 0xE76B},
+    {L"barq:timer", L"Timer: how many minutes?", L"مؤقت: كم دقيقة؟", 0xE916}, {L"barq:sound", L"Another sound device", L"بدّل جهاز الصوت", 0xE7F6}, {L"barq:hush", L"Barq keeps quiet, or no longer", L"برق ما يزعجك، أو يرجع", 0xE7ED},
     {L"barq:twist", L"Text in the wrong language: turn it round", L"نص باللغة الغلط: اقلبه", 0xE8C1},
     {L"barq:monitor", L"Game monitor", L"مراقب الألعاب", 0xE7FC}, {L"barq:calm", L"Calm screen", L"شاشة الهدوء", 0xE7F8}, {L"barq:pclock", L"Lock the PC", L"قفل الجهاز", 0xE72E}, {L"barq:sleep", L"Sleep", L"سكون", 0xE708},
 };
@@ -207,6 +208,17 @@ static void act_barq(const wstring& w) {
     if (is(L"dim")) return cfg.set("dim.on", !cfg.b("dim.on", false));
     if (is(L"monitor")) return cfg.set("overlay.on", !cfg.b("overlay.on", false));
     if (is(L"focus")) return timer_.on && timer_.focus ? timer_start(0, false) : focus_start();
+    if (is(L"timer") || is(L"sound")) {
+        POINT p;
+        GetCursorPos(&p);
+        HMONITOR m = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        return is(L"timer") ? isle_open(PG_TIMER, m) : isle_sound(m);
+    }
+    if (is(L"hush")) {
+        bool on = !hushed();
+        cfg.set("mode.hush", on);
+        return note_say({L"", 0xE7ED, on ? T(L"Barq keeps quiet", L"برق ساكت هسا") : T(L"Barq speaks up again", L"برق رجع يحكيلك"), L"", {0, 0, 0, 0}, true}, 1800);
+    }
     if (is(L"layout")) return layouts.empty() ? settings_open(L"wins") : layout_apply(0);
     for (auto* p : {L"desktop", L"hide", L"play", L"next", L"prev", L"mute", L"dark", L"pclock", L"sleep"}) if (is(p) && only_said(w)) return; // these reach beyond Barq
     if (is(L"desktop")) { // not with Win+D: the keys of the shortcut are still down

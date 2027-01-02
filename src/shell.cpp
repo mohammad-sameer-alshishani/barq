@@ -187,6 +187,7 @@ struct Bar : Surface {
             std::erase(v, n), cfg.setlist(key, v);
         });
     }
+    float ends[2]{-1, -1}; // where the left part is over, and where the right one begins
     vector<Item> zone(bool right, float room) {
         vector<Item> v;
         float sum = 0;
@@ -251,6 +252,7 @@ struct Bar : Surface {
             spots[z].clear();
             for (auto& i : v) sum += i.w + gap;
             sum -= gap;
+            ends[z] = z ? W() - 10 - std::max(0.f, sum) : 10 + std::max(0.f, sum);
             P2 o = oled_shift(mon);
             float x = (z ? W() - 10 - sum : 10) + std::clamp(o.x / s, -8.f, 8.f), y = (shape == L"full" ? 3 : gap_top) + std::clamp(o.y / s, -3.f, 3.f);
             if (shape == L"islands" && !v.empty() && jn < .99f) {
@@ -287,6 +289,7 @@ static ULONGLONG say_until = 0;
 static HMONITOR say_on = nullptr;
 // When several programs play, the island turns the pages: every song, then programs that only make a sound (a call, a game).
 namespace { struct Page { wstring key; bool app; int vol; }; }
+static void said_over();
 static wstring isl_app; // the program that is shown instead of a song
 static vector<Page> pages() {
     vector<Page> v;
@@ -317,17 +320,26 @@ static void vol_row(Surface* u, uint64_t k, const wstring& path, Rc r, float a, 
     u->hit(k, b, [at](const Ev&) { at([](size_t i) { vol_mute(i, !vols[i].mute); }), island_touch(); }, CLICK, m ? T(L"Sound on", L"شغّل الصوت") : T(L"Mute", L"كتم"));
     if (number) u->text(fmt(L"%.0f", m ? 0.f : vols[i].vol * 100), {r.r() - 40, r.y, 36, r.h - 1}, 12.5f, fade(th.dim, a), RIGHT, 600);
 }
+static P2 bar_ends(HMONITOR m); // how much is free of the bar, from its middle to the left and to the right
 struct Island : Surface {
     int state = -1, force = -1;
-    enum { VOL, TRACK, TIMER, LANG, COPY, NOTE, REST = 10, MUSIC, DAY, APP, FILES };
+    bool still = false; // something in it was just done: it opens again once the mouse has been away
+    Second side_;       // the small island beside it
+    bool side_right = true;
+    P2 room;            // how much of a window it needs now
+    int twice_mid = 0;  // where its middle stays
+    enum { VOL, TRACK, TIMER, LANG, COPY, NOTE, REST = 10, MUSIC, DAY, APP, FILES, PAGE };
     Island() { stays = lays_itself = true; }
     ~Island() { shelf_close_for(this), waves_gone(this); }
     int want() {
         if (force >= 0) return force;
         if (shelf_over && shelf_over == mon) return FILES;
+        if (isle_away()) return REST;
+        if (isle_page(mon)) return PAGE;
         if (say_what >= 0 && GetTickCount64() < say_until && (say_on == mon || !say_on)) return say_what;
         if (GetTickCount64() < note_until && (note_on == mon || !note_on)) return NOTE;
-        if (hot && cfg.b("island.hover", true)) return !isl_app.empty() ? APP : media.any && media.playing ? MUSIC : !shelf.empty() && cfg.b("shelf.on", true) ? FILES : media.any ? MUSIC : DAY;
+        if (held_open()) return state; // nobody takes a button away from under the mouse
+        if (hot && !still && !isle_is_second(hot) && cfg.b("island.hover", true)) return !isl_app.empty() ? APP : media.any && media.playing ? MUSIC : !shelf.empty() && cfg.b("shelf.on", true) ? FILES : media.any ? MUSIC : DAY;
         return REST;
     }
     static wstring lang_long() {
@@ -335,7 +347,19 @@ struct Island : Surface {
         GetLocaleInfoEx(lang_now.c_str(), LOCALE_SNATIVELANGUAGENAME, b, 64);
         return b;
     }
+    bool held_open() const { return hot && !still && ((state == COPY && !isle_copy.acts.empty()) || (state == NOTE && !note_acts.empty())); }
+    void left() override { still = false, said_over(); }
     void painted() override { waves_over(*this, false); }
+    void before() override { // the window is only as large as it has to be: a picture of its size is kept in memory
+        float bh = bar_h(), w = std::max(460.f, room.x), h = std::max(bh + gap_top + 24, room.y);
+        if (force >= 0) w = 600, h = 300;
+        int nw = (int)(w * s), nh = (int)(h * s);
+        if (nw == pw && nh == ph) return;
+        if (!twice_mid) twice_mid = 2 * px + pw;
+        int x = (twice_mid - nw) >> 1;
+        if (mx > -1e5f) mx += (px - x) / s; // the mouse has not moved, the window has
+        place(x, py, nw, nh);
+    }
     void paint() override {
         int st = want();
         if (st != state) {
@@ -365,23 +389,68 @@ struct Island : Surface {
         if (!load.empty()) small_ = load;
         float ww = art ? waves_room() : 0; // sound waves beside the cover
         float dw = small_.empty() ? 0 : !load.empty() ? std::min(300.f, std::ceil((tw(small_, 13) + 34) / 20) * 20) : tw(small_, 13, watch ? 600 : 400) + (watch ? 34 : 8); // in steps, or every digit would move it
+        // the small island: what stands in it has no place in the large one
+        bool can = st == REST || st < NOTE;
+        Second sec = can && (force < 0 || demo_isle) ? isle_second(art) : Second{};
+        float two_w = isle_second_w(*this, sec, false);
+        if (sec.kind) {
+            float mid = tw_ + 44 + (small_.empty() || (sec.kind > 1 && !load.empty()) ? 60 : dw) + (art ? 28 : 0) + ww + fw + (mic ? 34 : 0);
+            P2 e = bar_ends(mon);
+            float need = mid / 2 + 8 + two_w + 10;
+            bool l_ = need < e.x, r_ = need < e.y, like = cfg.s("isle.two.side", L"right") != L"left";
+            if (!r_ && !l_) sec = {}; else side_right = like ? r_ : !l_;
+        }
+        if (sec.kind == 1) lw = 0, left_.clear();
+        if (sec.kind > 1 && !load.empty()) { // the date has its place back
+            load.clear(), ball = false;
+            small_ = cfg.b("island.date", true) ? date_text(L"ddd d") : L"";
+            dw = small_.empty() ? 0 : tw(small_, 13) + 8;
+        }
+        const float row_h = st >= MUSIC && st != PAGE && !(st == FILES && shelf_over) ? isle_row_h() : 0, strip_h = row_h > 0 || (st >= MUSIC && st != PAGE && !(st == FILES && shelf_over)) ? isle_strip_h() : 0;
         switch (st) {
         case VOL: w = 270; break;
         case TRACK: w = 330, h = 64; break;
         case TIMER: w = 250, h = 52; break;
         case LANG: w = 90 + tw(lang_long(), 14, 600); break;
-        case COPY: w = 140; break;
+        case COPY: w = isle_copy.acts.empty() ? 140 : isle_copy_w(*this), h = isle_copy.acts.empty() ? bh : std::max(bh, 40.f); break;
+        case PAGE: { P2 z = isle_page_size(); w = z.x, h = z.y; break; }
         case NOTE: w = std::clamp(std::max(tw(note_now.title, 15, 650), tw(note_now.sub, 12.5f)) + 86, note_acts.empty() ? 200.f : 330.f, 440.f), h = note_acts.empty() ? 62.f : 106.f; break;
         case MUSIC: case APP: w = 390, h = 124; break;
         case DAY: w = 340, h = 84; break;
         case FILES: w = 390, h = 104; break;
-        default: w = tw_ + dw + 36 + uses_mark(nullptr, 0, 0, 0) + speak_mark(nullptr, 0, 0, 0) + near_mark(nullptr, 0, 0, 0) + hum_mark(nullptr, 0, 0, 0) + (art ? 28 : 0) + ww + lw + fw + (mic ? 34 : 0);
+        default: w = tw_ + dw + 36 + uses_mark(nullptr, 0, 0, 0) + isle_level(nullptr, 0, 0, 0) + speak_mark(nullptr, 0, 0, 0) + near_mark(nullptr, 0, 0, 0) + hum_mark(nullptr, 0, 0, 0) + (art ? 28 : 0) + ww + lw + fw + (mic ? 34 : 0);
         }
-        float z = cfg.b("island.bounce", true) ? .72f : 1;
+        if (row_h > 0) w = std::max(w, isle_row_w());
+        h += row_h + strip_h;
+        const float z = cfg.b("island.bounce", true) ? .72f : 1, aim_w = w, aim_h = h;
         w = to(id("w"), w, 17, z), h = to(id("h"), h, 17, z);
         P2 o = oled_shift(mon);
         Rc r{W() / 2 - w / 2 + o.x / s, gap_top + std::clamp(o.y / s, -3.f, 3.f), w, h};
         float rad = std::min(h / 2, 26.f) * th.radius;
+        // the small one comes out from behind the large one, and grows when the mouse is on it
+        if (sec.kind) side_ = sec;
+        float out = side_.kind ? to(id("two"), sec.kind ? 1.f : 0.f, 15, z) : 0, reach = 0;
+        if (side_.kind) {
+            bool open_ = sec.kind && isle_is_second(hot);
+            float full = isle_second_w(*this, side_, open_), sw_ = to(id("twow"), full, 18, z);
+            reach = 8 + std::max(full, sw_) + 8;
+            if (out < .01f && !sec.kind) side_ = {}, set_to(id("two"), 0), reach = 0;
+            else {
+                float k = std::clamp(out, 0.f, 1.15f), al = std::clamp(out * 1.6f - .4f, 0.f, 1.f), off = (8 + sw_) * k;
+                Rc q{side_right ? r.r() - sw_ + off : r.x - off, r.y, sw_, bh};
+                float qr = bh / 2 * th.radius;
+                glass(q, qr, (cfg.s("island.look", L"black") == L"black" && !th.light ? .9f : 0) * al);
+                clip(q), isle_second_paint(*this, q, al, side_, open_), unclip();
+            }
+        }
+        { // the room for all of it; smaller again only when everything lies still
+            float want_w = 2 * (std::max(aim_w, w) / 2 * 1.04f + std::max(reach, 14.f)), want_h = gap_top + std::max(aim_h, h) * 1.05f + 22;
+            want_w = std::max(460.f, std::ceil(want_w / 40) * 40), want_h = std::max(bh + gap_top + 24, std::ceil(want_h / 20) * 20);
+            if (aim_h <= bh + .5f && h < bh + 1) want_h = bh + gap_top + 24;
+            bool lies = std::abs(w - aim_w) < .5f && std::abs(h - aim_h) < .5f;
+            P2 n{want_w > room.x || lies ? want_w : room.x, want_h > room.y || lies ? want_h : room.y};
+            if (n.x != room.x || n.y != room.y) room = n, touch();
+        }
         if (h > bh + 6) shadow(r, rad, 16, .10f);
         glass(r, rad, cfg.s("island.look", L"black") == L"black" && !th.light ? .9f : 0);
         if (bool red = voice_on() || speak_on(); mic || red) stroke(r, rad, rgb(0xe5484d, .9f), red ? 2.6f : 1.6f);
@@ -391,11 +460,15 @@ struct Island : Surface {
             else if (e.kind == WHEEL && (state == TRACK || state >= MUSIC) && GetKeyState(VK_CONTROL) >= 0 && pages().size() > 1) page_turn(-e.wheel);
             else if (e.kind == WHEEL) set_volume(std::clamp(sound.vol + e.wheel * .02f, 0.f, 1.f)), island_say(0), shell_update();
             else if (e.kind == MCLICK) media_cmd(0);
-            else if (state == NOTE) { auto f = note_body ? note_body : note_now.act; note_until = 0, note_now.act = nullptr; if (f) f(); }
+            else if (state == PAGE) return;
+            else if (state == COPY && !isle_copy.acts.empty()) { RECT q = e.rect; isle_drop(), panel_open(L"clip", q, mon); }
+            else if (state == NOTE) { auto f = note_body ? note_body : note_now.act; still = true, note_until = 0, note_now.act = nullptr; if (f) f(); }
             else panel_open(L"home", e.rect, mon);
         };
         hit(id("island"), r, over_, CLICK | RCLICK | WHEEL | MCLICK);
         clip(r);
+        const Rc whole = r;
+        r.h -= row_h + strip_h;
         auto pg = st == MUSIC || st == APP || st == TRACK ? pages() : vector<Page>{};
         int here = page_at(pg);
         if (st == MUSIC || st == APP) { // the page slides in the direction of the wheel
@@ -424,6 +497,10 @@ struct Island : Surface {
             fill(b, 7 * th.radius, c);
             text(lang_short(), {b.x, b.y, b.w, b.h - 1}, 13, fade(th.on_accent, a), CENTER, 700);
             text(lang_long(), {b.r() + 10, r.y, r.w - 60, r.h - 1}, 14, t, LEFT, 600);
+        } else if (st == PAGE) {
+            isle_page_paint(*this, r, a);
+        } else if (st == COPY && !isle_copy.acts.empty()) {
+            isle_copy_paint(*this, r, a);
         } else if (st == COPY) {
             glyph(0xE8C8, {r.x + 14, r.y, 18, r.h}, 14, c);
             text(T(L"Copied", L"انتسخ"), {r.x + 40, r.y, r.w - 50, r.h - 1}, 13.5f, t, LEFT, 600);
@@ -434,11 +511,7 @@ struct Island : Surface {
             else if (!note_now.emo.empty()) emoji(note_now.emo.c_str(), b, 21);
             else if (note_now.icon) glyph(note_now.icon, b, 17, c);
             if (note_now.col.a > 0) stroke(b, 20, fade(th.line, a));
-            auto way = [](const wstring& s) { // the island runs from left to right, an Arabic sentence in it must not
-                for (wchar_t c : s) { if (c >= 0x590 && c < 0x700) return L"\u202B" + s + L"\u202C"; if (iswalpha(c)) break; }
-                return s;
-            };
-            text(way(note_now.title), {r.x + 62, r.y + 9, r.w - 80, 24}, 15, t, LEFT, 650), text(way(note_now.sub), {r.x + 62, r.y + 32, r.w - 80, 20}, 12.5f, d);
+            text(isle_way(note_now.title), {r.x + 62, r.y + 9, r.w - 80, 24}, 15, t, LEFT, 650), text(isle_way(note_now.sub), {r.x + 62, r.y + 32, r.w - 80, 20}, 12.5f, d);
             for (size_t i = 0, n = note_acts.size(); i < n && a > .3f; ++i) {
                 float bw_ = (r.w - 24 - (n - 1) * 8) / n;
                 button(id("nact", i), {r.x + 12 + i * (bw_ + 8), r.y + 62, bw_, 32}, 0, note_acts[i].t, [f = note_acts[i].f] { f(); }, note_acts[i].main);
@@ -537,12 +610,17 @@ struct Island : Surface {
             } else if (ball) emoji(L"\u26BD", {x, r.y, 22, r.h}, 13), text(small_, {x + 26, r.y, dw - 22, r.h - 1}, 13, t, LEFT, 600), x += dw;
             else if (!load.empty()) glyph(0xE896, {x, r.y, 22, r.h}, 12, c), text(small_, {x + 26, r.y, dw - 26, r.h - 1}, 13, d), x += dw;
             else if (dw) text(small_, {x, r.y, dw + 2, r.h - 1}, 13, d), x += dw;
-            if (lw) ring(x + 9, r.cy(), 6, 2.4f, left_full, c, th.fill2), text(left_, {x + 22, r.y, lw, r.h - 1}, 13, t, LEFT, 600), x += lw;
+            if (lw) ring(x + 9, r.cy(), 6, 2.4f, left_full, c, th.fill2), text(left_, {x + 22, r.y, lw, r.h - 1}, 13, t, LEFT, 600);
+            if (lw && cfg.b("isle.timer", true) && !cfg.b("island.hover", true)) hit(id("islring"), {x - 2, r.y, lw - 4, r.h}, [](const Ev&) { timers_do(0); }, CLICK, T(L"Pause, or go on", L"وقّف أو كمّل"));
+            x += lw;
             if (fw) glyph(0xE838, {x + 2, r.y, 16, r.h}, 12, c), text(held_, {x + 22, r.y, fw, r.h - 1}, 12.5f, t, LEFT, 600);
             if (mic) mic_mark(this, {r.r() - 40, r.cy() - 11, 32, 22}, a);
             float mr = r.r() - (mic ? 46 : 8);
-            mr -= speak_mark(this, mr, r.cy(), a), mr -= near_mark(this, mr, r.cy(), a), mr -= hum_mark(this, mr, r.cy(), a), uses_mark(this, mr, r.cy(), a);
+            mr -= speak_mark(this, mr, r.cy(), a), mr -= near_mark(this, mr, r.cy(), a), mr -= hum_mark(this, mr, r.cy(), a), mr -= uses_mark(this, mr, r.cy(), a), isle_level(this, mr, r.cy(), a);
         }
+        float still_a = std::clamp(springs_at(id("mix")), 0.f, 1.f);
+        if (strip_h > 0) isle_strip(*this, {whole.x, whole.b() - row_h - strip_h, whole.w, strip_h}, still_a);
+        if (row_h > 0) isle_row(*this, {whole.x, whole.b() - row_h, whole.w, row_h}, still_a, mon);
         if (pg.size() > 1 && st != TRACK) {
             Rc q{r.r() - 13, r.y, 13, r.h};
             dots(q.x + 3, q.cy() - to(id("turn"), 0, 17) * 30, (int)pg.size(), here);
@@ -947,7 +1025,7 @@ void shell_build(bool anew) {
         }
         if (there(sc.isl, ok(where_bar) && cfg.b("island.on", true), true, L"Barq")) {
             int w = (int)(460 * s);
-            sc.isl->place((r.left + r.right - w) / 2, r.top, w, (int)(170 * s));
+            sc.isl->place((r.left + r.right - w) / 2, r.top, w, (int)((bar_h() + gap_top + 24) * s));
             if (!sc.full) sc.isl->show();
             shelf_open_for(sc.isl);
         } else if (sc.isl) sc.isl->touch();
@@ -963,6 +1041,12 @@ void shell_build(bool anew) {
         if (fresh && !sc.full) sc.dock->show();
     }
     shell_full_screen();
+}
+void shell_room() { // Explorer was not there when it was asked for the first time
+    for (auto& s : screens) {
+        if (s.bar) reserve(s.bar->h, s.m, ABE_TOP, s.bar->ph - (int)(gap_top / 2 * s.bar->s), nullptr);
+        if (s.dock && s.dock->roomy) s.dock->tries = 0, s.dock->keep_room(), s.dock->build();
+    }
 }
 void shell_settle() {
     for (auto& s : screens) {
@@ -1069,8 +1153,26 @@ void shell_full_screen() {
 }
 bool islands_wave(bool draw) {
     bool any = false;
-    for (auto& s : screens) if (s.isl && !s.full && s.isl->shown && !s.isl->closing && (s.isl->state == Island::REST || s.isl->state == Island::MUSIC || s.isl->state == Island::TRACK)) { any = true; if (draw) waves_over(*s.isl, true); }
+    for (auto& s : screens) if (s.isl && !s.full && s.isl->shown && !s.isl->closing && (s.isl->state == Island::REST || s.isl->state == Island::MUSIC || s.isl->state == Island::TRACK)) { any = true; if (draw) waves_over(*s.isl, true, 0); }
     return any;
+}
+bool islands_level(bool draw) {
+    bool any = false;
+    for (auto& s : screens) if (s.isl && !s.full && s.isl->shown && !s.isl->closing && s.isl->state == Island::REST) { any = true; if (draw) waves_over(*s.isl, true, 1); }
+    return any;
+}
+static P2 bar_ends(HMONITOR m) { for (auto& s : screens) if (s.m == m && s.bar && s.bar->shown && s.bar->ends[0] >= 0) return {s.bar->W() / 2 - s.bar->ends[0], s.bar->ends[1] - s.bar->W() / 2}; return {1e4f, 1e4f}; }
+bool island_hot(HMONITOR m) { for (auto& s : screens) if (s.m == m && s.isl && s.isl->hot && !isle_is_second(s.isl->hot)) return true; return false; }
+bool island_seen_on(HMONITOR m) { for (auto& s : screens) if (s.m == m && s.isl && s.isl->shown && !s.full) return true; return false; }
+void isle_drop() {
+    say_until = 0, isle_copy = {};
+    for (auto& s : screens) if (s.isl) s.isl->still = s.isl->hot != 0, s.isl->touch();
+}
+static void said_over() { // what nobody can press any more is forgotten, with the pictures and words in it
+    for (auto& s : screens) if (s.isl && s.isl->held_open()) return;
+    ULONGLONG n = GetTickCount64();
+    if (n >= say_until) isle_copy = {};
+    if (n >= note_until && !note_acts.empty()) note_acts.clear(), note_body = nullptr;
 }
 void island_touch_all() { for (auto& s : screens) if (s.isl) s.isl->touch(); }
 bool island_seen() { return std::any_of(screens.begin(), screens.end(), [](auto& s) { return s.isl && s.isl->shown && !s.full; }); }
@@ -1109,8 +1211,8 @@ void shell_tick() {
     last_time = now;
 }
 void note_say(const Note& n, int ms, bool all) {
-    if (demo || (hushed() && !n.now)) return;
-    POINT p;
+    if (demo || isle_shows || (hushed() && !n.now)) return;
+    POINT p{};
     GetCursorPos(&p);
     note_acts.clear(), note_body = nullptr;
     tone(TONE_NOTE);
@@ -1118,27 +1220,28 @@ void note_say(const Note& n, int ms, bool all) {
     say_until = 0;
     for (auto& s : screens) if (s.isl) s.isl->touch();
     SetTimer(host, 93, ms + 30, [](HWND h, UINT, UINT_PTR t, DWORD) {
-        KillTimer(h, t);
+        KillTimer(h, t), said_over();
         for (auto& s : screens) if (s.isl) s.isl->touch();
     });
 }
-void note_ask(const Note& n, int ms, vector<NoteAct> acts, std::function<void()> body) { Note m = n; m.now = true, note_say(m, ms, true), note_acts = std::move(acts), note_body = std::move(body); }
-void note_drop() { note_until = 0, note_acts.clear(), note_body = nullptr; for (auto& s : screens) if (s.isl) s.isl->touch(); }
+void note_ask(const Note& n, int ms, vector<NoteAct> acts, std::function<void()> body, bool all) { Note m = n; m.now = true, note_say(m, ms, all), note_acts = std::move(acts), note_body = std::move(body); }
+void note_drop() { for (auto& s : screens) if (s.isl && s.isl->hot) s.isl->still = true; note_until = 0, note_acts.clear(), note_body = nullptr; for (auto& s : screens) if (s.isl) s.isl->touch(); }
 bool note_busy() { return GetTickCount64() < note_until; }
 static const ULONGLONG born = GetTickCount64(); // when Barq started
 void island_say(int what) {
     if (what == 4 && GetTickCount64() < note_until) return; // the note says more than "copied"
     static const char* sw[] = {"island.volume", "island.track", "island.timer", "island.lang", "island.copy"};
-    if (!cfg.b(sw[what], true) || demo || (what == 1 && hushed())) return;
+    const bool more = what == 4 && !isle_copy.acts.empty();
+    if ((!cfg.b(sw[what], true) && !more) || demo || (what == 1 && hushed())) return;
     if (GetTickCount64() - born < 3000) return; // the first look at everything is not news
-    static const int ms[] = {1500, 3200, 8000, 1300, 1100};
-    POINT p;
+    const int ms[] = {1500, 3200, 8000, 1300, more ? isle_copy_ms() : 1100};
+    POINT p{};
     GetCursorPos(&p);
     say_what = what, say_until = GetTickCount64() + ms[what];
     say_on = what == 2 ? nullptr : MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
     for (auto& s : screens) if (s.isl) s.isl->touch();
     SetTimer(host, 80, ms[what] + 30, [](HWND h, UINT, UINT_PTR t, DWORD) {
-        KillTimer(h, t);
+        KillTimer(h, t), said_over();
         for (auto& s : screens) if (s.isl) s.isl->touch();
     });
 }
@@ -1218,6 +1321,6 @@ Surface* demo_surface(const wchar_t* which, int x, int y) {
         return d;
     }
     auto* i = new Island;
-    i->create(true), i->force = _wtoi(which), i->place(x, y, 460, 170);
+    i->create(true), i->force = _wtoi(which), i->place(x, y, 460, 170), i->before();
     return i;
 }
